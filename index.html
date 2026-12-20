@@ -45,14 +45,14 @@ body.busy main{opacity:.45;pointer-events:none}
 .chips button[aria-pressed=true]{background:var(--y);color:var(--on);border-color:var(--y)}
 .chips .ed{background:none;border-style:dashed}
 .chips .del{background:var(--dn);color:#2a0606;border-color:var(--dn)}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:14px;margin-bottom:14px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--soft);padding:4px;border-radius:14px;margin-bottom:14px}
 .tabs button{min-height:46px;border:0;border-radius:11px;background:none;font-weight:800;font-size:16px}
 .tabs button[aria-selected=true]{background:var(--tile);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 </style>
 <header class="wrap">
   <div class="top"><h1>BullsEye</h1><div id="st">Loading your data…</div></div>
   <div class="chips scroll" id="years" aria-label="Year"></div>
-  <div class="tabs" role="tablist"><button role="tab" id="tLog" aria-selected="true">Daily log</button><button role="tab" id="tTr" aria-selected="false">Trades</button></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tLog" aria-selected="true">Daily log</button><button role="tab" id="tTr" aria-selected="false">Trades</button><button role="tab" id="tCo" aria-selected="false">Coach</button></div>
 </header>
 
 <main>
@@ -82,6 +82,7 @@ body.busy main{opacity:.45;pointer-events:none}
   <div class="big" id="hBal">$0.00</div>
   <div class="tiles" id="tiles"></div>
   <button class="goal" id="goal" type="button"></button>
+  <div id="coachBan"></div>
 </div></div>
 
 <div id="pLog">
@@ -165,6 +166,8 @@ body.busy main{opacity:.45;pointer-events:none}
 .exr .exx{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-size:20px;color:var(--mute);margin-top:4px}
 .addex{width:100%;min-height:44px;margin-top:8px;border:1px dashed var(--mute);border-radius:10px;background:none;font-weight:700}
 .tr small.legs{color:var(--ink);opacity:.75}
+.tOv{background:#3a2e10;color:#ffd84a}
+.szl{font-size:14px;font-weight:600;margin:8px 0 0;color:var(--mute);line-height:1.4}.szl.dn{color:var(--dn)}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin-top:4px}
 .seg2 button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:800}
 .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -244,6 +247,55 @@ body.busy main{opacity:.45;pointer-events:none}
   <div class="months scroll" id="tChips" aria-label="Month"></div>
   <div class="tsum" id="tSum"></div>
   <div id="tList"></div>
+</div></section>
+</div>
+
+<div id="pCo" hidden>
+<style>
+.cban{margin-top:10px;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;line-height:1.4}
+.cban b{display:block;font-size:16px;font-weight:800;margin-bottom:2px}
+.cban.stop{background:#3a1716;color:#ffc9c6}.cban.stop b{color:#ff8a83}
+.cban.warn{background:#33290e;color:#f3e3a8}.cban.warn b{color:#ffd84a}
+.cban.ok{background:#123826;color:#bdf3d9}.cban.ok b{color:var(--up)}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+.cgrid div{background:var(--soft);border-radius:12px;padding:12px}
+.cgrid b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.cgrid span{font-size:13px;color:var(--mute)}
+.h3{font-size:18px;margin:20px 0 8px;font-weight:800}
+.ins{list-style:none;padding:0;margin:0}
+.ins li{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:8px;font-size:14px;color:var(--mute);line-height:1.45}
+.ins li b{display:block;font-size:16px;margin-bottom:2px}
+.str li b{color:var(--up)}.wk2 li b{color:#ff8a83}.ins li.none b{color:var(--ink)}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rules label{display:block;font-size:13px;font-weight:700;color:var(--mute)}
+.rules input{display:block;width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);padding:0 12px;margin-top:4px}
+.cper{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.cper button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px}
+.cper button[aria-pressed=true]{background:var(--y);color:var(--on);border-color:var(--y)}
+.disc{font-size:13px;color:var(--mute);margin-top:14px}
+</style>
+<section style="border-top:0"><div class="wrap">
+  <h2>Today</h2>
+  <p class="sub">Your trades today, checked against your rules.</p>
+  <div id="coToday"></div>
+</div></section>
+<section><div class="wrap">
+  <h2>Strengths and weaknesses</h2>
+  <p class="sub">Patterns from your own closed trades. The more you log, the sharper this gets.</p>
+  <div class="cper" id="coPer"><button data-p="m" aria-pressed="false">This month</button><button data-p="y" aria-pressed="true">This year</button><button data-p="a" aria-pressed="false">All time</button></div>
+  <div class="cgrid" id="coStats"></div>
+  <h3 class="h3">Strengths</h3><ul class="ins str" id="coStr"></ul>
+  <h3 class="h3">Work on</h3><ul class="ins wk2" id="coWk"></ul>
+</div></section>
+<section><div class="wrap">
+  <h2>Your rules</h2>
+  <p class="sub">BullsEye warns you when you break these. Set them to fit how you trade.</p>
+  <div class="rules">
+    <div><label for="rStreak">Stop after losses in a row<input id="rStreak" inputmode="numeric"></label></div>
+    <div><label for="rDay">Max trades per day<input id="rDay" inputmode="numeric"></label></div>
+    <div><label for="rSize">Max % of balance per trade<input id="rSize" inputmode="decimal"></label></div>
+    <div><label for="rLoss">Stop if down this % in a day<input id="rLoss" inputmode="decimal"></label></div>
+  </div>
+  <p class="disc">These are your own rules and your own numbers, not financial advice.</p>
 </div></section>
 </div>
 </main>
@@ -351,7 +403,7 @@ function save(){cache={};lsSet();if(mode!=='cloud'){status('Saved on this phone'
 async function flush(){if(saving)return;saving=true;let tries=0;
   while(dirty&&tries<4){dirty=false;try{await ref.set({json:JSON.stringify(S),at:Date.now()});tries=0}catch(e){dirty=true;tries++;status('Not saved yet, retrying…');await new Promise(r=>setTimeout(r,2500))}}
   saving=false;status(dirty?'Could not save to your account; kept on this device':'Saved to your account')}
-function goLive(t){ready=true;cache={};if(!hasYear(Y)){Y=S.yearList[0];M=0}document.body.classList.remove('busy');status(t);render()}
+function goLive(t){ready=true;cache={};setTimeout(fillRules,0);if(!hasYear(Y)){Y=S.yearList[0];M=0}document.body.classList.remove('busy');status(t);render()}
 function fallback(t){if(ready)return;mode='local';S=norm(lsGet());goLive(t)}
 function boot(){mode='local';S=norm(lsGet());goLive(S.lastBackup?'Saved on this phone':'Saved on this phone · no backup yet');
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -423,7 +475,7 @@ function rMonth(){
 }
 function trRow(t){const p=tPL(t),c=tCost(t),ex=exitsOf(t),oq=openQty(t),rc=t.entry*soldQty(t)*100;
   const one=ex.length===1&&ex[0].qty===t.qty,outW=t.side==='S'?'Bought back':'Sold';
-  const tag=!ex.length?'<span class="tag tO">Open</span>':oq?`<span class="tag tO">${oq} open</span>`:'';
+  const tag=(!ex.length?'<span class="tag tO">Open</span>':oq?`<span class="tag tO">${oq} open</span>`:'')+(isBig(t)?'<span class="tag tOv">Oversized</span>':'');
   const legs=ex.length&&!one?`<small class="legs">${outW} ${ex.map(x=>`${x.qty} @ ${px(x.price)}`).join(' · ')}</small>`:'';
   return `<button class="tr" type="button" data-t="${esc(t.id)}"><span><b>${esc(t.tk)} ${t.strike!=null?esc(t.strike):''}${t.type}<span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span>${tag}</b><small>${t.side==='S'?'Sold':'Bought'} ${t.qty} × ${px(t.entry)}${one?' → '+px(ex[0].price):''}${t.exp?' · exp '+short(t.exp):''}</small>${legs}</span><span class="r ${cls(p)}">${p==null?fmt(c)+'<small>in the trade</small>':sfmt(p)+`<small>${rc?pct(p/rc):''}</small>`}</span></button>`}
 function rTrades(){
@@ -435,8 +487,8 @@ function rTrades(){
   $('tList').innerHTML=Object.keys(by).sort().reverse().map(k=>{const s=r2(by[k].reduce((a,t)=>a+(tPL(t)||0),0));
     return `<div class="dg"><span>${kd(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span><span class="${cls(s)}">${sfmt(s)}</span></div>`+by[k].map(trRow).join('')}).join('');
 }
-function render(){cache={};rYears();rHero();rMonth();if(tab==='log')drawChart();rTrades()}
-function setTab(t){tab=t;$('tLog').setAttribute('aria-selected',t==='log');$('tTr').setAttribute('aria-selected',t==='tr');$('pLog').hidden=t!=='log';$('pTr').hidden=t!=='tr';if(t==='log')drawChart()}
+function render(){cache={};rYears();rHero();rMonth();if(tab==='log')drawChart();rTrades();rCoachBan();rCoach()}
+function setTab(t){tab=t;$('tLog').setAttribute('aria-selected',t==='log');$('tTr').setAttribute('aria-selected',t==='tr');$('tCo').setAttribute('aria-selected',t==='co');$('pLog').hidden=t!=='log';$('pTr').hidden=t!=='tr';$('pCo').hidden=t!=='co';if(t==='log')drawChart();if(t==='co')rCoach()}
 
 /* ---------- trade form ---------- */
 let F={id:null,type:'C',side:'L'};
@@ -457,9 +509,10 @@ function readForm(){const q=parseInt($('fQty').value,10),ex=readExits(q);return{
 function preview(){const r=readForm();
   if(r.entry==null||Number.isNaN(r.entry)||!(r.qty>0)){$('fPrev').innerHTML='<small>P&amp;L</small>Enter contracts and entry price';return}
   const t={...r,side:F.side,fees:r.fees||0},c=tCost(t);
-  if(!r.exits.length){$('fPrev').innerHTML=`<small>Open position · cost</small>${fmt(c)}`;return}
+  const extra=sizeLine({...t,date:r.date})+stopLine(r.date);
+  if(!r.exits.length){$('fPrev').innerHTML=`<small>Open position · cost</small>${fmt(c)}${extra}`;return}
   const p=tPL(t),sq=soldQty(t),oq=r.qty-sq,rc=t.entry*sq*100;
-  $('fPrev').innerHTML=`<small>${oq>0?`P&amp;L on ${sq} sold · ${oq} still open`:oq<0?`Exits add up to ${sq} contracts, more than ${r.qty} bought`:'P&amp;L for this trade'}</small><span class="${cls(p)}">${sfmt(p)} (${rc?pct(p/rc):'0.00%'})</span>`}
+  $('fPrev').innerHTML=`<small>${oq>0?`P&amp;L on ${sq} sold · ${oq} still open`:oq<0?`Exits add up to ${sq} contracts, more than ${r.qty} bought`:'P&amp;L for this trade'}</small><span class="${cls(p)}">${sfmt(p)} (${rc?pct(p/rc):'0.00%'})</span>${extra}`}
 function loadTrade(t){F={id:t.id,type:t.type,side:t.side||'L'};
   $('fTk').value=t.tk;$('fStr').value=t.strike??'';$('fExp').value=t.exp||'';$('fDate').value=t.date;$('fQty').value=t.qty;$('fIn').value=pv(t.entry);{const ex=exitsOf(t).map(x=>({...x}));if(openQty(t)>0&&ex.length)ex.push({qty:'',price:''});setExits(ex)}$('fFee').value=t.fees?t.fees.toFixed(2):'';
   setPair('fC','fP',t.type==='C');setPair('fL','fS',F.side==='L');$('fTitle').textContent=openQty(t)>0?`Close or edit ${t.tk}`:`Edit ${t.tk}`;$('fSave').textContent='Save changes';$('fDel').hidden=$('fCan').hidden=false;$('fErr').textContent='';preview();
@@ -550,7 +603,7 @@ $('cBal').addEventListener('click',()=>{chartMode='bal';setPair('cPL','cBal',fal
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openSheet('day',b.dataset.k)});
 $('goal').addEventListener('click',()=>openSheet('goal'));
 $('sLine').addEventListener('click',e=>{if(e.target.id==='edStart')openSheet('start')});
-$('tLog').addEventListener('click',()=>setTab('log'));$('tTr').addEventListener('click',()=>setTab('tr'));
+$('tLog').addEventListener('click',()=>setTab('log'));$('tTr').addEventListener('click',()=>setTab('tr'));$('tCo').addEventListener('click',()=>setTab('co'));
 const ro=new ResizeObserver(()=>{if(tab==='log')drawChart()});ro.observe($('chart'));
 
 /* ---------- screenshot import ---------- */
@@ -653,6 +706,80 @@ $('impFile').addEventListener('change',async e=>{const files=[...e.target.files]
     IMP=buildTrades(fixTickers(rows)).map(t=>({...t,dup:isDup(t)})).map(t=>({...t,on:!t.dup&&t.entry!=null}));impRender()}
   catch(err){$('impBar').hidden=true;$('impT').textContent='Could not read the screenshots';$('impSub').textContent=String(err&&err.message||err);$('impAct').hidden=false;$('impAdd').disabled=true}});
 
+/* ---------- coach ---------- */
+const RD={streak:2,perDay:3,sizePct:5,dayLossPct:5};
+const rules=()=>({...RD,...(S.rules||{})});
+const ord=(a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id));
+const closedAll=()=>S.trades.filter(t=>exitsOf(t).length&&t.entry!=null).sort(ord);
+const balAt=k=>{const y=Number(k.slice(0,4));return hasYear(y)?balBefore(y,k):0};
+const sizePctOf=t=>{if(!t.date||!(t.entry>0)||!(t.qty>0))return null;const b=balAt(t.date);return b>0?tCost(t)/b*100:null};
+const isBig=t=>{const p=sizePctOf(t);return p!=null&&p>rules().sizePct+1e-9};
+function dayStatus(k){const Rl=rules(),day=S.trades.filter(t=>t.date===k).sort(ord),closed=day.filter(t=>exitsOf(t).length&&t.entry!=null);
+  let run=0,stopAt=null;closed.forEach((t,i)=>{if(tPL(t)<0){run++;if(run>=Rl.streak&&stopAt==null)stopAt=i}else run=0});
+  const pl=r2(closed.reduce((a,t)=>a+tPL(t),0)),start=balAt(k),lossPct=start>0&&pl<0?-pl/start*100:0;
+  return{day,closed,run,stopAt,after:stopAt!=null?closed.length-1-stopAt:0,pl,start,lossPct,big:day.filter(isBig),count:day.length,R:Rl}}
+function coachMsgs(k){const s=dayStatus(k),Rl=s.R,m=[];
+  if(s.run>=Rl.streak)m.push(['stop',`${s.run} losses in a row`,`Your rule is to stop after ${Rl.streak}. Step away for the rest of the day.`]);
+  else if(s.after>0)m.push(['warn',`You kept trading after ${Rl.streak} losses`,`${s.after} more trade${s.after>1?'s':''} after you hit your stop point today.`]);
+  if(s.lossPct>=Rl.dayLossPct)m.push(['stop',`Down ${s.lossPct.toFixed(1)}% today`,`That is past your ${Rl.dayLossPct}% daily limit. You are done for today.`]);
+  if(s.count>Rl.perDay)m.push(['warn',`${s.count} trades today`,`Your limit is ${Rl.perDay}. Extra trades on the same day often give back gains.`]);
+  else if(s.count===Rl.perDay&&s.count)m.push(['warn',`${s.count} trades today`,`That is your daily limit of ${Rl.perDay}.`]);
+  for(const t of s.big)m.push(['warn',`${t.tk} ${t.strike??''}${t.type} was oversized`,`${fmt(tCost(t))} is ${sizePctOf(t).toFixed(1)}% of your balance. Your max is ${Rl.sizePct}%.`]);
+  return m}
+const banHTML=m=>m.map(([c,a,b])=>`<div class="cban ${c}"><b>${esc(a)}</b>${esc(b)}</div>`).join('');
+function rCoachBan(){$('coachBan').innerHTML=banHTML(coachMsgs(TODAY).filter(x=>x[0]==='stop'))}
+function sizeLine(t){const Rl=rules();if(!t.date||!(t.entry>0)||!(t.qty>0))return'';const b=balAt(t.date);
+  if(!(b>0))return'<p class="szl">Set a starting balance to get size suggestions.</p>';
+  const cost=tCost(t),pc=cost/b*100,max=b*Rl.sizePct/100,sug=Math.floor(max/(t.entry*100)+1e-9),over=pc>Rl.sizePct+1e-9;
+  return `<p class="szl${over?' dn':''}">${over?'Oversized. ':''}${fmt(cost)} is ${pc.toFixed(1)}% of your ${fmt(b)} balance. ${over?`Your max is ${Rl.sizePct}% (${fmt(max)}): about ${sug} contract${sug===1?'':'s'} at this price.`:`Within your ${Rl.sizePct}% limit; up to ${sug} contract${sug===1?'':'s'} would fit.`}</p>`}
+function stopLine(k){if(!k)return'';const s=dayStatus(k),o=[];
+  if(s.run>=s.R.streak)o.push(`You already had ${s.run} losses in a row on this day. Your rule says stop.`);
+  if(s.lossPct>=s.R.dayLossPct)o.push(`You are already down ${s.lossPct.toFixed(1)}% on this day, past your ${s.R.dayLossPct}% limit.`);
+  if(s.count>=s.R.perDay&&!F.id)o.push(`This would be trade ${s.count+1} on this day. Your limit is ${s.R.perDay}.`);
+  return o.map(x=>`<p class="szl dn">${esc(x)}</p>`).join('')}
+let coPer='y';
+function periodTrades(){const all=closedAll();if(coPer==='a')return all;const p=coPer==='y'?String(Y)+'-':`${Y}-${pad(M+1)}-`;return all.filter(t=>t.date.startsWith(p))}
+const sumP=l=>r2(l.reduce((a,t)=>a+tPL(t),0)),wr=l=>l.length?l.filter(t=>tPL(t)>0).length/l.length:0,avgP=l=>l.length?sumP(l)/l.length:0;
+function grp(list,fn){const g={};for(const t of list){const k=fn(t);if(k==null)continue;(g[k]||(g[k]=[])).push(t)}return g}
+const P0=n=>Math.round(n*100)+'%';
+function insights(L){const Rl=rules(),out=[],add=(good,w,title,text)=>out.push({good,w:Math.abs(w),title,text}),MIN=3;
+  const tk=Object.entries(grp(L,t=>t.tk)).filter(([,l])=>l.length>=MIN).map(([k,l])=>[k,l,sumP(l)]).sort((a,b)=>b[2]-a[2]);
+  if(tk.length>1){const[b,bl,bs]=tk[0],[w,wl,ws]=tk[tk.length-1];if(bs>0)add(true,bs,`Best ticker: ${b}`,`${bl.length} trades, ${P0(wr(bl))} win rate, ${sfmt(bs)}.`);if(ws<0)add(false,ws,`Worst ticker: ${w}`,`${wl.length} trades, ${P0(wr(wl))} win rate, ${sfmt(ws)}.`)}
+  else if(tk.length===1&&tk[0][2]<0)add(false,tk[0][2],`${tk[0][0]} is down overall`,`${tk[0][1].length} trades, ${sfmt(tk[0][2])}.`);
+  const byDay=grp(L,t=>t.date),first=[],later=[],afterLoss=[],afterWin=[];
+  for(const l of Object.values(byDay)){l.sort(ord);l.forEach((t,i)=>{(i<Rl.perDay?first:later).push(t);if(i>0)(tPL(l[i-1])<0?afterLoss:afterWin).push(t)})}
+  if(later.length>=MIN&&avgP(later)<0)add(false,sumP(later)*3,'Overtrading',`Trades past your ${Rl.perDay}-a-day limit lost ${fmt(-sumP(later))} in total (${P0(wr(later))} win rate). Your first ${Rl.perDay} trades each day won ${P0(wr(first))}.`);
+  else if(first.length>=MIN&&wr(first)>=.55)add(true,sumP(first)*.5,'Strong early trades',`Your first ${Rl.perDay} trades of the day win ${P0(wr(first))} of the time.`);
+  if(afterLoss.length>=MIN){if(avgP(afterLoss)<0&&wr(afterLoss)<wr(L))add(false,sumP(afterLoss),'Trading after a loss',`The trade right after a loss wins only ${P0(wr(afterLoss))} and averages ${sfmt(r2(avgP(afterLoss)))}. A pause after a loser could help.`);
+    else if(avgP(afterLoss)>0)add(true,sumP(afterLoss)*.6,'You recover well after losses',`The trade after a loss wins ${P0(wr(afterLoss))} and averages ${sfmt(r2(avgP(afterLoss)))}.`)}
+  const big=L.filter(isBig),norm=L.filter(t=>!isBig(t));
+  if(big.length>=2&&sumP(big)<0)add(false,sumP(big),'Oversized trades',`${big.length} trades went over your ${Rl.sizePct}% size limit and lost ${fmt(-sumP(big))} together.`);
+  else if(L.length>=5&&big.length/L.length<=.1)add(true,Math.max(10,sumP(norm)*.3),'Good size control',`${P0(1-big.length/L.length)} of your trades stayed within your ${Rl.sizePct}% limit.`);
+  const wins=L.filter(t=>tPL(t)>0),losses=L.filter(t=>tPL(t)<0);
+  if(wins.length>=2&&losses.length>=2){const aw=avgP(wins),al=avgP(losses);if(aw>=Math.abs(al))add(true,aw*wins.length*.3,'Winners bigger than losers',`Average win ${sfmt(r2(aw))} vs average loss ${sfmt(r2(al))}.`);else add(false,(Math.abs(al)-aw)*losses.length,'Losses bigger than wins',`Average loss ${sfmt(r2(al))} vs average win ${sfmt(r2(aw))}. Cutting losers sooner would help.`)}
+  const sc=L.filter(t=>exitsOf(t).length>1),one=L.filter(t=>exitsOf(t).length===1);
+  if(sc.length>=MIN&&one.length>=MIN&&avgP(sc)>avgP(one))add(true,(avgP(sc)-avgP(one))*sc.length,'Scaling out pays off',`Trades with more than one exit average ${sfmt(r2(avgP(sc)))} vs ${sfmt(r2(avgP(one)))} for single exits.`);
+  let best=0,when='';for(const [d,l] of Object.entries(byDay)){let run=0;for(const t of l){if(tPL(t)<0){run++;if(run>best){best=run;when=d}}else run=0}}
+  if(best>Rl.streak)add(false,best*20,`${best} losses in a row in one day`,`Your longest same-day losing streak was on ${short(when)}. Your rule is to stop after ${Rl.streak}.`);
+  return{str:out.filter(x=>x.good).sort((a,b)=>b.w-a.w).slice(0,4),wk:out.filter(x=>!x.good).sort((a,b)=>b.w-a.w).slice(0,4)}}
+function rCoach(){if(!$('pCo'))return;const Rl=rules();
+  [...$('coPer').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===coPer));
+  const m=coachMsgs(TODAY),s=dayStatus(TODAY);
+  $('coToday').innerHTML=m.length?banHTML(m):banHTML([['ok',s.count?`On track: ${s.count} trade${s.count>1?'s':''} today`:'No trades logged today',s.count?`${sfmt(s.pl)} so far, within all your rules.`:`Your rules: stop after ${Rl.streak} losses in a row, at most ${Rl.perDay} trades, ${Rl.sizePct}% max size.`]]);
+  const L=periodTrades(),wins=L.filter(t=>tPL(t)>0),losses=L.filter(t=>tPL(t)<0);
+  const pf=losses.length?sumP(wins)/Math.abs(sumP(losses)):null,days=Object.keys(grp(L,t=>t.date));
+  const clean=days.filter(k=>{const d=dayStatus(k);return d.run<Rl.streak&&!d.after&&d.lossPct<Rl.dayLossPct&&d.count<=Rl.perDay&&!d.big.length}).length;
+  const tiles=[[L.length,'Closed trades'],[L.length?P0(wr(L)):'—','Win rate'],[wins.length?sfmt(r2(avgP(wins))):'—','Average win'],[losses.length?sfmt(r2(avgP(losses))):'—','Average loss'],[pf==null?(wins.length?'All wins':'—'):pf.toFixed(2),'Profit factor'],[days.length?`${clean}/${days.length}`:'—','Days within rules']];
+  $('coStats').innerHTML=tiles.map(([b,sp])=>`<div><b>${esc(b)}</b><span>${sp}</span></div>`).join('');
+  if(L.length<5){const msg=`<li class="none"><b>Not enough trades yet</b>Log at least 5 closed trades in this period to see patterns.</li>`;$('coStr').innerHTML=msg;$('coWk').innerHTML='';return}
+  const I=insights(L),li=x=>`<li><b>${esc(x.title)}</b>${esc(x.text)}</li>`;
+  $('coStr').innerHTML=I.str.length?I.str.map(li).join(''):'<li class="none"><b>No clear strengths yet</b>Keep logging; patterns show up after a few weeks.</li>';
+  $('coWk').innerHTML=I.wk.length?I.wk.map(li).join(''):'<li class="none"><b>Nothing major</b>No weak spots stand out in this period.</li>'}
+function fillRules(){const Rl=rules();$('rStreak').value=Rl.streak;$('rDay').value=Rl.perDay;$('rSize').value=Rl.sizePct;$('rLoss').value=Rl.dayLossPct}
+for(const [id,k,int] of [['rStreak','streak',1],['rDay','perDay',1],['rSize','sizePct',0],['rLoss','dayLossPct',0]])
+  $(id).addEventListener('change',e=>{const v=int?parseInt(e.target.value,10):parseFloat(e.target.value);if(!(v>0)){fillRules();return}S.rules={...rules(),[k]:v};save();render();preview()});
+$('coPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;coPer=b.dataset.p;rCoach()});
+
 /* ---------- backup ---------- */
 function rBackup(){const t=S.lastBackup;$('bkLast').textContent=t?'Last backup: '+new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Last backup: never'}
 function markBackup(){S.lastBackup=Date.now();save();rBackup()}
@@ -671,7 +798,7 @@ $('bkFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
 $('bkNo').addEventListener('click',()=>{pending=null;$('bkConfirm').hidden=true});
 $('bkDo').addEventListener('click',()=>{if(!pending)return;S=norm(pending);S.lastBackup=Date.now();pending=null;$('bkConfirm').hidden=true;cache={};if(!hasYear(Y)){Y=S.yearList[0];M=0}save();render();rBackup();$('bkMsg').textContent='Backup restored.'});
 
-resetForm();render();boot();rBackup();
+fillRules();resetForm();render();boot();rBackup();
 }
 </script>
 </body></html>
