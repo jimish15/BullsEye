@@ -284,7 +284,7 @@ body.busy main{opacity:.45;pointer-events:none}
 const $=i=>document.getElementById(i);
 const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const LS='opt-tracker-v1',FIRST=2027;
+const LS='opt-tracker-v1',FIRST=2026;
 const pad=n=>String(n).padStart(2,'0');
 const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 const now=new Date();const TODAY=key(now.getFullYear(),now.getMonth(),now.getDate());
@@ -306,6 +306,7 @@ let ready=false,mode='local',ref=null,tab='log',chartMode='pl',editYears=false;
 function norm(o){o=o&&typeof o==='object'?o:{};if(!o.years||typeof o.years!=='object')o.years={};if(!Array.isArray(o.trades))o.trades=[];
   for(const y in o.years){const v=o.years[y];v.pl=v.pl||{};v.nt=v.nt||{};if(v.start===undefined)v.start=null}
   if(!Array.isArray(o.yearList)){o.yearList=[...new Set([FIRST,...(o.added||[]),...Object.keys(o.years).map(Number)])]}
+  if(!o.y26){o.y26=1;o.yearList.push(2026)}
   o.yearList=[...new Set(o.yearList.map(Number))].filter(y=>y>=FIRST).sort((a,b)=>a-b);if(!o.yearList.length)o.yearList=[FIRST];
   delete o.added;return o}
 const Yd=y=>S.years[y]||{start:null,pl:{},nt:{}};
