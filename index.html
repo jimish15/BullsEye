@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1621">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BullsEye">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>BullsEye</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e1621;--ink:#e8eef5;--mute:#8b9bb0;--line:#22324a;--soft:#152132;--hero:#16263a;--tile:#1e3350;--y:#34e0a1;--on:#04241a;--up:#34e0a1;--dn:#ff6b6b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+header{padding-top:env(safe-area-inset-top)}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.scroll{overflow-x:auto}
+h2{font-size:24px;line-height:1.1;margin:0 0 4px;font-weight:800}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+section{padding:26px 0;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+body.busy main{opacity:.45;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body class="busy">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 10px}
+.top h1{font-size:18px;margin:0;font-weight:800;white-space:nowrap}
+#st{font-size:13px;color:var(--mute);text-align:end}
+.chips{display:flex;gap:8px;padding-bottom:12px;align-items:center}
+.chips button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-weight:700;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--y);color:var(--on);border-color:var(--y)}
+.chips .ed{background:none;border-style:dashed}
+.chips .del{background:var(--dn);color:#2a0606;border-color:var(--dn)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:14px;margin-bottom:14px}
+.tabs button{min-height:46px;border:0;border-radius:11px;background:none;font-weight:800;font-size:16px}
+.tabs button[aria-selected=true]{background:var(--tile);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+</style>
+<header class="wrap">
+  <div class="top"><h1>BullsEye</h1><div id="st">Loading your data…</div></div>
+  <div class="chips scroll" id="years" aria-label="Year"></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tLog" aria-selected="true">Daily log</button><button role="tab" id="tTr" aria-selected="false">Trades</button></div>
+</header>
+
+<main>
+<style>
+.hero{background:var(--hero);color:#fff}
+.hero .wrap{padding-top:24px;padding-bottom:22px}
+.hero .sline{margin:-8px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.hero .lab{font-size:14px;font-weight:700;margin:0}
+.hero .big{font-size:clamp(44px,13vw,68px);font-weight:800;line-height:1.05;margin:4px 0 16px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tiles div{background:var(--tile);border-radius:12px;padding:10px 12px}
+.tiles span{display:block;font-size:13px;font-weight:700;color:var(--mute)}
+.tiles b{display:block;font-size:clamp(15px,4.4vw,20px);font-variant-numeric:tabular-nums;line-height:1.2}
+.tiles small{font-size:13px;font-weight:700}
+.goal{margin-top:10px;background:var(--tile);border-radius:12px;padding:12px;width:100%;border:0;text-align:start;display:block}
+.gt{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.gt span:first-child{color:var(--mute)}
+.gbar{height:14px;background:var(--bg);border-radius:99px;overflow:hidden}
+.gfill{height:100%;border-radius:99px;transition:width .5s ease}
+.gs{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+.gset{color:var(--y);font-weight:800}
+
+</style>
+<div class="hero"><div class="wrap">
+  <p class="sline" id="sLine"></p>
+  <p class="lab" id="hLab">Balance</p>
+  <div class="big" id="hBal">$0.00</div>
+  <div class="tiles" id="tiles"></div>
+  <button class="goal" id="goal" type="button"></button>
+</div></div>
+
+<div id="pLog">
+<style>
+.ctog{display:flex;gap:6px;margin-bottom:10px}
+.ctog button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px}
+.ctog button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#chart{width:100%;height:230px;display:block}
+#chart text{font:600 12px Manrope,system-ui,sans-serif;fill:var(--mute)}
+#chart .bu{fill:var(--up)}#chart .bd{fill:var(--dn)}#chart .bz{fill:var(--line)}
+#chart .sel{stroke:var(--ink);stroke-width:2}
+#chart .ln{fill:none;stroke:var(--ink);stroke-width:2.5}
+#chart .ax{stroke:var(--line)}
+#chart rect.hit{fill:transparent;cursor:pointer}
+#cRead{font-size:15px;font-weight:700;margin:6px 0 0;font-variant-numeric:tabular-nums}
+</style>
+<section><div class="wrap">
+  <h2>Month by month</h2>
+  <p class="sub">Tap a month to open it in the log below.</p>
+  <div class="ctog"><button id="cPL" aria-pressed="true">P&amp;L</button><button id="cBal" aria-pressed="false">Balance</button></div>
+  <svg id="chart" role="img" aria-label="Monthly chart"></svg>
+  <p id="cRead"></p>
+</div></section>
+
+<style>
+.months{display:flex;gap:6px;padding:4px 0 14px}
+.months button{flex:none;min-height:44px;min-width:52px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:15px}
+.months button[aria-pressed=true]{background:var(--y);color:var(--on);border-color:var(--y)}
+.mh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline;margin-bottom:10px}
+.mh b{font-size:20px}.mh span{font-size:15px;font-variant-numeric:tabular-nums}
+.sline{font-size:14px;color:var(--mute);margin:-6px 0 14px}
+.sline button{background:none;border:0;text-decoration:underline;font-weight:700;color:var(--ink);min-height:44px;padding:0 4px}
+.colh,.day,.wk{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.colh{font-size:13px;color:var(--mute);padding:0 12px 6px;font-weight:600}
+.colh span+span,.day span+span,.wk span+span{text-align:end}
+.day{width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px;min-height:52px;text-align:start;font-variant-numeric:tabular-nums}
+.day:hover{background:var(--soft)}
+.day .dd{font-weight:700}
+.day .dd small{display:block;font-weight:400;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day i{font-style:normal;font-size:12px;background:var(--y);color:var(--on);border-radius:6px;padding:1px 6px;margin-inline-start:4px}
+.day .pv{font-weight:700}.day .bv{color:var(--mute)}
+.day.we{background:var(--soft)}.day.we .dd{color:var(--mute);font-weight:600}
+.wk{background:var(--tile);color:var(--ink);padding:8px 12px;font-size:14px;font-weight:700;border-radius:8px;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+
+</style>
+<section id="month"><div class="wrap">
+  <h2>Daily log</h2>
+  <p class="sub">Trades you enter add up here by day. Tap a day to see its trades or add other P&amp;L.</p>
+  <div class="months scroll" id="mChips" aria-label="Month"></div>
+  <div class="mh" id="mHead"></div>
+  <div class="colh"><span>Day</span><span>P/L</span><span>Balance</span></div>
+  <div id="days"></div>
+</div></section>
+
+<style>
+.bk{display:flex;flex-wrap:wrap;gap:8px}
+.bk button,.fbtn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:700;display:inline-flex;align-items:center;cursor:pointer}
+.bk .pri{background:var(--y);color:var(--on);border-color:var(--y)}
+.bkm{font-size:14px;color:var(--mute);margin:10px 0 0}
+</style>
+<section id="backup"><div class="wrap">
+  <h2>Backup</h2>
+  <p class="sub">Your data is saved only on this phone. Save a backup now and then, and use it to move to a new phone.</p>
+  <p class="bkm" id="bkLast" style="margin:-4px 0 12px"></p>
+  <div class="bk"><button id="bkSave" class="pri">Save backup file</button><button id="bkCopy">Copy backup</button><label class="fbtn">Restore from file<input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden></label></div>
+  <div id="bkConfirm" hidden><p class="bkm" id="bkInfo"></p><div class="bk" style="margin-top:8px"><button id="bkDo">Replace my data with this backup</button><button id="bkNo">Cancel</button></div></div>
+  <p class="bkm" id="bkMsg"></p>
+</div></section>
+</div>
+
+<div id="pTr" hidden>
+<style>
+.card{border:2px solid var(--ink);border-radius:16px;padding:16px}
+.card h2{margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g label{display:block;font-size:13px;font-weight:700;color:var(--mute)}
+.g input{display:block;width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;margin-top:4px;color:var(--ink)}
+.g .full{grid-column:1/-1}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin-top:4px}
+.seg2 button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:800}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.prev{margin:14px 0 12px;padding:12px;border-radius:12px;background:var(--soft);font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.prev small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.fa{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px}
+.fa button{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:700}
+.fa .pri{background:var(--ink);color:var(--bg);border-color:var(--ink);grid-column:3}
+#fErr{color:var(--dn);font-weight:700;font-size:14px;margin:8px 0 0;min-height:1em}
+.tsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.tsum div{border-top:3px solid var(--ink);padding-top:6px}
+.tsum b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.tsum span{font-size:13px;color:var(--mute)}
+.dg{display:flex;justify-content:space-between;font-size:14px;font-weight:800;padding:14px 4px 6px;border-bottom:2px solid var(--ink);font-variant-numeric:tabular-nums}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 4px;min-height:56px;font-variant-numeric:tabular-nums}
+.tr:hover{background:var(--soft)}
+.tr b{font-size:16px}.tr small{display:block;color:var(--mute);font-size:13px}
+.tr .r{text-align:end;font-weight:800}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:0 6px;margin-inline-start:6px;vertical-align:2px}
+.tC{background:#123826;color:var(--up)}.tP{background:#3a1716;color:var(--dn)}
+.tO{background:var(--y);color:var(--on)}
+.empty{color:var(--mute);padding:20px 4px}
+</style>
+<section style="border-top:0"><div class="wrap">
+  <form class="card" id="tf" autocomplete="off">
+    <h2 id="fTitle">Add a trade</h2>
+    <div class="g">
+      <div class="full"><label for="fTk">Ticker</label><input id="fTk" placeholder="e.g. SPY" autocapitalize="characters"></div>
+      <div><label>Type</label><div class="seg2"><button type="button" id="fC" aria-pressed="true">Call</button><button type="button" id="fP" aria-pressed="false">Put</button></div></div>
+      <div><label>Side</label><div class="seg2"><button type="button" id="fL" aria-pressed="true">Bought</button><button type="button" id="fS" aria-pressed="false">Sold</button></div></div>
+      <div><label for="fStr">Strike</label><input id="fStr" inputmode="decimal" placeholder="e.g. 600"></div>
+      <div><label for="fExp">Expiration</label><input id="fExp" type="date"></div>
+      <div><label for="fDate">Trade date</label><input id="fDate" type="date"></div>
+      <div><label for="fQty">Contracts</label><input id="fQty" inputmode="numeric" placeholder="1"></div>
+      <div><label for="fIn">Entry price</label><input id="fIn" inputmode="decimal" placeholder="e.g. 1.20"></div>
+      <div><label for="fOut">Exit price</label><input id="fOut" inputmode="decimal" placeholder="Blank if still open"></div>
+      <div class="full"><label for="fFee">Fees (optional)</label><input id="fFee" inputmode="decimal" placeholder="0.00"></div>
+    </div>
+    <div class="prev" id="fPrev"></div>
+    <div class="fa"><button type="button" id="fDel" hidden>Delete</button><button type="button" id="fCan" hidden>Cancel</button><button type="submit" class="pri" id="fSave">Add trade</button></div>
+    <p id="fErr"></p>
+  </form>
+</div></section>
+<section><div class="wrap">
+  <h2>Trades</h2>
+  <p class="sub">Prices are per share, like your broker shows them. One contract is 100 shares. Tap a trade to edit or close it.</p>
+  <div class="months scroll" id="tChips" aria-label="Month"></div>
+  <div class="tsum" id="tSum"></div>
+  <div id="tList"></div>
+</div></section>
+</div>
+</main>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(10,14,18,.5);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.pan{background:var(--bg);width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+.shh{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin-bottom:12px}
+.shh h3{margin:0;text-align:center;font-size:18px}
+.shh button{min-height:44px;border:0;background:var(--soft);border-radius:10px;font-size:22px}
+.shtr{margin-bottom:12px}
+.shtr .tr{cursor:default}
+.shtr .tot{display:flex;justify-content:space-between;font-weight:800;padding:8px 4px}
+.addt{width:100%;min-height:46px;border:1px dashed var(--mute);background:none;border-radius:10px;font-weight:700;margin-bottom:14px}
+.olab{font-size:13px;font-weight:700;color:var(--mute);margin:0 0 6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);padding:4px;border-radius:12px;margin-bottom:10px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:none;font-weight:800}
+.seg #sP[aria-pressed=true]{background:var(--up);color:var(--on)}
+.seg #sL[aria-pressed=true]{background:var(--dn);color:#2a0606}
+.amt{display:flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:12px;padding:0 14px;margin-bottom:10px}
+.amt span{font-size:26px;font-weight:800}
+.amt input{border:0;background:none;font-size:28px;font-weight:800;width:100%;min-height:56px;outline:none}
+#note{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;margin-bottom:12px}
+.act{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
+.act button{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:700}
+.act .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:10;font-weight:600;max-width:calc(100% - 32px)}
+#toast button{background:var(--y);color:var(--on);border:0;border-radius:8px;min-height:40px;padding:0 14px;font-weight:800}
+</style>
+<div id="sheet" hidden><div class="pan" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="shh"><button id="prev" aria-label="Previous day">‹</button><h3 id="shT"></h3><button id="next" aria-label="Next day">›</button></div>
+  <div class="shtr" id="shTr"></div>
+  <button class="addt" id="shAdd">+ Add a trade for this day</button>
+  <p class="olab" id="oLab">Other P&amp;L for this day (not from trades)</p>
+  <div class="seg" id="seg"><button id="sP" aria-pressed="true">Profit</button><button id="sL" aria-pressed="false">Loss</button></div>
+  <label class="amt"><span>$</span><input id="amt" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="Amount"></label>
+  <input id="note" placeholder="Note (optional)" autocomplete="off" aria-label="Note">
+  <div class="act"><button id="clr">Clear</button><button id="cancel">Cancel</button><button id="ok" class="pri">Save</button></div>
+</div></div>
+<div id="toast" hidden><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const LS='opt-tracker-v1',FIRST=2027;
+const pad=n=>String(n).padStart(2,'0');
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const now=new Date();const TODAY=key(now.getFullYear(),now.getMonth(),now.getDate());
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sfmt=n=>(n>0?'+':'')+fmt(n);
+const pct=n=>(n>0?'+':'')+(n*100).toFixed(2)+'%';
+const cls=n=>n>0?'up':n<0?'dn':'';
+const r2=n=>Math.round(n*100)/100;
+const kd=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const dk=dt=>key(dt.getFullYear(),dt.getMonth(),dt.getDate());
+const short=k=>kd(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+function parseAmt(t){t=String(t??'').replace(/[$,\s]/g,'');if(t==='')return null;const n=parseFloat(t);return isFinite(n)?r2(n):NaN}
+
+let S={years:{},trades:[],yearList:[FIRST]};
+let Y=Math.max(FIRST,now.getFullYear()),M=Y===now.getFullYear()?now.getMonth():0;
+let ready=false,mode='local',ref=null,tab='log',chartMode='pl',editYears=false;
+
+function norm(o){o=o&&typeof o==='object'?o:{};if(!o.years||typeof o.years!=='object')o.years={};if(!Array.isArray(o.trades))o.trades=[];
+  for(const y in o.years){const v=o.years[y];v.pl=v.pl||{};v.nt=v.nt||{};if(v.start===undefined)v.start=null}
+  if(!Array.isArray(o.yearList)){o.yearList=[...new Set([FIRST,...(o.added||[]),...Object.keys(o.years).map(Number)])]}
+  o.yearList=[...new Set(o.yearList.map(Number))].filter(y=>y>=FIRST).sort((a,b)=>a-b);if(!o.yearList.length)o.yearList=[FIRST];
+  delete o.added;return o}
+const Yd=y=>S.years[y]||{start:null,pl:{},nt:{}};
+const Yw=y=>S.years[y]||(S.years[y]={start:null,pl:{},nt:{}});
+const hasYear=y=>S.yearList.includes(y);
+
+/* ---------- math ---------- */
+const tPL=t=>t.exit==null?null:r2((t.exit-t.entry)*t.qty*100*(t.side==='S'?-1:1)-(t.fees||0));
+const tCost=t=>t.entry*t.qty*100;
+let cache={};
+function daily(y){if(cache[y])return cache[y];const o={};
+  for(const[k,v]of Object.entries(Yd(y).pl))o[k]=(o[k]||0)+v;
+  for(const t of S.trades){if(!t.date.startsWith(y+'-'))continue;const p=tPL(t);if(p!=null)o[t.date]=(o[t.date]||0)+p}
+  for(const k in o)o[k]=r2(o[k]);return cache[y]=o}
+const tradesOn=k=>S.trades.filter(t=>t.date===k);
+function sumRange(y,a,b){let s=0;for(const[k,v]of Object.entries(daily(y)))if(k>=a&&k<=b)s+=v;return r2(s)}
+const sumY=y=>sumRange(y,'0','9');
+const prevYear=y=>{let p=null;for(const x of S.yearList)if(x<y&&(p===null||x>p))p=x;return p};
+function startOf(y,depth=0){const o=S.years[y];if(o&&o.start!=null)return o.start;const p=prevYear(y);if(depth<50&&p!==null)return r2(startOf(p,depth+1)+sumY(p));return 0}
+const balBefore=(y,k)=>r2(startOf(y)+sumRange(y,'0',k<'0'?'0':prevKey(k)));
+function prevKey(k){return dk(new Date(kd(k).getTime()-864e5))}
+const monthPL=(y,m)=>sumRange(y,key(y,m,1),key(y,m,31));
+const monthStart=(y,m)=>balBefore(y,key(y,m,1));
+
+/* ---------- saving ---------- */
+function status(t){$('st').textContent=t}
+function lsGet(){try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}}
+function lsSet(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+let saveT,saving=false,dirty=false;
+function save(){cache={};lsSet();if(mode!=='cloud'){status('Saved on this phone');return}dirty=true;status('Saving…');clearTimeout(saveT);saveT=setTimeout(flush,400)}
+async function flush(){if(saving)return;saving=true;let tries=0;
+  while(dirty&&tries<4){dirty=false;try{await ref.set({json:JSON.stringify(S),at:Date.now()});tries=0}catch(e){dirty=true;tries++;status('Not saved yet, retrying…');await new Promise(r=>setTimeout(r,2500))}}
+  saving=false;status(dirty?'Could not save to your account; kept on this device':'Saved to your account')}
+function goLive(t){ready=true;cache={};if(!hasYear(Y)){Y=S.yearList[0];M=0}document.body.classList.remove('busy');status(t);render()}
+function fallback(t){if(ready)return;mode='local';S=norm(lsGet());goLive(t)}
+function boot(){mode='local';S=norm(lsGet());goLive(S.lastBackup?'Saved on this phone':'Saved on this phone · no backup yet');
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+/* ---------- render ---------- */
+function rYears(){
+  const L=S.yearList,next=L[L.length-1]+1;
+  $('years').innerHTML=editYears
+    ?L.map(y=>`<button class="del" data-del="${y}" aria-label="Delete ${y}">${y} ×</button>`).join('')+`<button class="ed" id="yDone">Done</button>`
+    :L.map(y=>`<button data-y="${y}" aria-pressed="${y===Y}">${y}</button>`).join('')+`<button class="ed" data-add="${next}">+ ${next}</button><button class="ed" id="yEdit">Edit</button>`;
+}
+function focusKey(){if(now.getFullYear()===Y)return TODAY;const ks=Object.keys(daily(Y)).sort();return ks.length?ks[ks.length-1]:key(Y,0,1)}
+function rHero(){
+  const st=startOf(Y),en=r2(st+sumY(Y));
+  $('hLab').textContent=`Balance · ${Y}`;$('hBal').textContent=fmt(en);
+  const f=focusKey(),fd=kd(f),isNow=f===TODAY;
+  const mon=new Date(fd);mon.setDate(fd.getDate()-((fd.getDay()+6)%7));const sun=new Date(mon);sun.setDate(mon.getDate()+6);
+  const wa=dk(mon),wb=dk(sun),wa2=wa<key(Y,0,1)?key(Y,0,1):wa;
+  const wp=sumRange(Y,wa2,wb),wbase=balBefore(Y,wa2);
+  const m=fd.getMonth(),mp=monthPL(Y,m),mbase=monthStart(Y,m);
+  const yp=sumY(Y);
+  const T=[[isNow?'This week':'Week of '+short(wa2),wp,wbase],[isNow?'This month':MN[m],mp,mbase],[String(Y),yp,st]];
+  rGoal();
+  $('tiles').innerHTML=T.map(([l,p,b])=>`<div><span>${esc(l)}</span><b class="${cls(p)}">${sfmt(p)}</b><small class="${cls(p)}">${b?pct(p/b):'0.00%'}</small></div>`).join('');
+}
+function weekdaysLeft(){const a=now.getFullYear()===Y?new Date(now.getFullYear(),now.getMonth(),now.getDate()):new Date(Y,0,1);if(Y<now.getFullYear())return 0;
+  let n=0;for(const d=new Date(a);d.getFullYear()===Y;d.setDate(d.getDate()+1)){const w=d.getDay();if(w&&w<6)n++}return n}
+function rGoal(){const g=Yd(Y).goal,el=$('goal');
+  if(!g){el.innerHTML=`<div class="gt"><span>${Y} goal</span><span class="gset">+ Set a yearly goal</span></div><div class="gbar"></div>`;return}
+  const p=sumY(Y),r=p/g,w=Math.min(100,Math.abs(r)*100),left=r2(g-p),wd=weekdaysLeft();
+  el.innerHTML=`<div class="gt"><span>${Y} goal · ${fmt(g)}</span><span class="${cls(p)}">${(r*100).toFixed(1)}%</span></div>
+  <div class="gbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.round(r*100))}" aria-label="Progress to ${Y} goal"><div class="gfill" style="width:${w}%;background:${p<0?'var(--dn)':'var(--up)'}"></div></div>
+  <div class="gs"><span>${p>=g?'Goal reached!':`${fmt(left)} to go`}</span><span>${p<g&&wd?`about ${fmt(r2(left/wd))} per weekday left`:sfmt(p)+' so far'}</span></div>`}
+function drawChart(){
+  const svg=$('chart'),W=svg.clientWidth||320,H=230,pl=34,pb=24,pt=10;
+  const vals=MN.map((_,m)=>chartMode==='pl'?monthPL(Y,m):r2(monthStart(Y,m)+monthPL(Y,m)));
+  let lo=Math.min(0,...vals),hi=Math.max(0,...vals);
+  if(chartMode==='bal'){const s=startOf(Y);lo=Math.min(s,...vals);hi=Math.max(s,...vals);const pd=(hi-lo)*.15||Math.max(50,Math.abs(hi)*.05);lo-=pd;hi+=pd}
+  if(hi-lo<1)hi=lo+100;
+  const cw=(W-pl)/12,y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  const ab=n=>{const a=Math.abs(n);return(n<0?'-':'')+'$'+(a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+'k':a.toFixed(0))};
+  let g='';for(const v of[hi,(hi+lo)/2,lo])g+=`<line class="ax" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end">${ab(v)}</text>`;
+  if(chartMode==='pl'){const z=y(0);g+=`<line x1="${pl}" x2="${W}" y1="${z}" y2="${z}" stroke="currentColor" opacity=".5"/>`;
+    vals.forEach((v,m)=>{const x=pl+m*cw+cw*.18,w=cw*.64,yy=y(Math.max(v,0)),h=Math.max(Math.abs(y(v)-z),v?2:1);
+      g+=`<rect class="${v>0?'bu':v<0?'bd':'bz'}${m===M?' sel':''}" x="${x}" y="${v<0?z:yy}" width="${w}" height="${h}" rx="3"/>`})}
+  else{const pts=vals.map((v,m)=>`${pl+m*cw+cw/2},${y(v)}`);g+=`<polyline class="ln" points="${pts.join(' ')}"/>`;
+    vals.forEach((v,m)=>g+=`<circle cx="${pl+m*cw+cw/2}" cy="${y(v)}" r="${m===M?6:3.5}" fill="${m===M?'#34e0a1':'currentColor'}" stroke="currentColor" stroke-width="2"/>`)}
+  MN.forEach((n,m)=>g+=`<text x="${pl+m*cw+cw/2}" y="${H-6}" text-anchor="middle" style="${m===M?'fill:var(--ink);font-weight:800':''}">${n[0]}</text><rect class="hit" data-m="${m}" x="${pl+m*cw}" y="0" width="${cw}" height="${H}"/>`);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color='var(--ink)';svg.innerHTML=g;
+  const v=vals[M];$('cRead').innerHTML=chartMode==='pl'?`${MN[M]}: <span class="${cls(v)}">${sfmt(v)}</span>`:`${MN[M]} ending balance: ${fmt(v)}`;
+}
+function rMonth(){
+  $('mChips').innerHTML=$('tChips').innerHTML=MN.map((n,i)=>`<button data-m="${i}" aria-pressed="${i===M}">${n.slice(0,3)}</button>`).join('');
+  const o=S.years[Y],carried=(!o||o.start==null)&&prevYear(Y)!==null;
+  $('sLine').innerHTML=`Starting balance for ${Y}: <b>${fmt(startOf(Y))}</b>${carried?` (carried from ${prevYear(Y)})`:''} <button id="edStart">Edit</button>`;
+  const n=new Date(Y,M+1,0).getDate(),dl=daily(Y),man=Yd(Y);
+  const sb=monthStart(Y,M),mp=monthPL(Y,M);
+  $('mHead').innerHTML=`<b>${MN[M]} ${Y}</b><span>${fmt(sb)} → ${fmt(r2(sb+mp))} · <span class="${cls(mp)}">${sfmt(mp)} (${sb?pct(mp/sb):'0.00%'})</span></span>`;
+  let bal=sb,wk=0,out=[];
+  for(let d=1;d<=n;d++){
+    const k=key(Y,M,d),wd=new Date(Y,M,d).getDay(),v=dl[k],tr=tradesOn(k),nt=man.nt[k];
+    if(v!=null){bal+=v;wk+=v}
+    const tags=[tr.length?`${tr.length} trade${tr.length>1?'s':''}: ${[...new Set(tr.map(t=>t.tk))].join(', ')}`:'',nt||''].filter(Boolean).join(' · ');
+    out.push(`<button class="day${wd%6?'':' we'}" data-k="${k}"><span class="dd">${MN[M].slice(0,3)} ${d} - ${WD[wd]}${k===TODAY?'<i>Today</i>':''}${tags?`<small>${esc(tags)}</small>`:''}</span><span class="pv ${cls(v)}">${v==null?'—':sfmt(v)}</span><span class="bv">${fmt(r2(bal))}</span></button>`);
+    if(wd===0||d===n){out.push(`<div class="wk"><span>Week total</span><span class="${cls(r2(wk))}">${sfmt(r2(wk))}</span><span></span></div>`);wk=0}
+  }
+  $('days').innerHTML=out.join('');
+}
+function trRow(t){const p=tPL(t),c=tCost(t);
+  return `<button class="tr" type="button" data-t="${esc(t.id)}"><span><b>${esc(t.tk)} ${t.strike!=null?esc(t.strike):''}${t.type}<span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span>${p==null?'<span class="tag tO">Open</span>':''}</b><small>${t.side==='S'?'Sold':'Bought'} ${t.qty} × $${t.entry.toFixed(2)}${t.exit!=null?' → $'+t.exit.toFixed(2):''}${t.exp?' · exp '+short(t.exp):''}</small></span><span class="r ${cls(p)}">${p==null?fmt(c)+'<small>in the trade</small>':sfmt(p)+`<small>${c?pct(p/c):''}</small>`}</span></button>`}
+function rTrades(){
+  const pre=`${Y}-${pad(M+1)}-`,list=S.trades.filter(t=>t.date.startsWith(pre)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  const closed=list.filter(t=>t.exit!=null),pls=closed.map(tPL),tot=r2(pls.reduce((a,b)=>a+b,0)),w=pls.filter(p=>p>0).length;
+  $('tSum').innerHTML=`<div><b>${list.length}</b><span>Trades in ${MN[M].slice(0,3)}</span></div><div><b>${closed.length?Math.round(w/closed.length*100)+'%':'—'}</b><span>Win rate</span></div><div><b class="${cls(tot)}">${sfmt(tot)}</b><span>Trade P&amp;L</span></div>`;
+  if(!list.length){$('tList').innerHTML=`<p class="empty">No trades in ${MN[M]} ${Y} yet.</p>`;return}
+  const by={};for(const t of list)(by[t.date]||(by[t.date]=[])).push(t);
+  $('tList').innerHTML=Object.keys(by).sort().reverse().map(k=>{const s=r2(by[k].reduce((a,t)=>a+(tPL(t)||0),0));
+    return `<div class="dg"><span>${kd(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span><span class="${cls(s)}">${sfmt(s)}</span></div>`+by[k].map(trRow).join('')}).join('');
+}
+function render(){cache={};rYears();rHero();rMonth();if(tab==='log')drawChart();rTrades()}
+function setTab(t){tab=t;$('tLog').setAttribute('aria-selected',t==='log');$('tTr').setAttribute('aria-selected',t==='tr');$('pLog').hidden=t!=='log';$('pTr').hidden=t!=='tr';if(t==='log')drawChart()}
+
+/* ---------- trade form ---------- */
+let F={id:null,type:'C',side:'L'};
+const fIds=['fTk','fStr','fExp','fDate','fQty','fIn','fOut','fFee'];
+function setPair(a,b,on){$(a).setAttribute('aria-pressed',on);$(b).setAttribute('aria-pressed',!on)}
+function resetForm(date){F={id:null,type:'C',side:'L'};fIds.forEach(i=>$(i).value='');
+  $('fDate').value=date||(hasYear(now.getFullYear())?TODAY:(M===now.getMonth()&&Y===now.getFullYear()?TODAY:key(Y,M,1)));
+  $('fQty').value='1';setPair('fC','fP',true);setPair('fL','fS',true);$('fTitle').textContent='Add a trade';$('fSave').textContent='Add trade';$('fDel').hidden=$('fCan').hidden=true;$('fErr').textContent='';preview()}
+function readForm(){const q=parseInt($('fQty').value,10);return{tk:$('fTk').value.trim().toUpperCase(),strike:parseAmt($('fStr').value),exp:$('fExp').value||'',date:$('fDate').value,qty:q,entry:parseAmt($('fIn').value),exit:parseAmt($('fOut').value),fees:parseAmt($('fFee').value)}}
+function preview(){const r=readForm();
+  if(r.entry==null||Number.isNaN(r.entry)||!(r.qty>0)){$('fPrev').innerHTML='<small>P&amp;L</small>Enter contracts and entry price';return}
+  const t={...r,side:F.side,fees:r.fees||0},c=tCost(t);
+  if(r.exit==null||Number.isNaN(r.exit)){$('fPrev').innerHTML=`<small>Open position · cost</small>${fmt(c)}`;return}
+  const p=tPL(t);$('fPrev').innerHTML=`<small>P&amp;L for this trade</small><span class="${cls(p)}">${sfmt(p)} (${c?pct(p/c):'0.00%'})</span>`}
+function loadTrade(t){F={id:t.id,type:t.type,side:t.side||'L'};
+  $('fTk').value=t.tk;$('fStr').value=t.strike??'';$('fExp').value=t.exp||'';$('fDate').value=t.date;$('fQty').value=t.qty;$('fIn').value=t.entry.toFixed(2);$('fOut').value=t.exit!=null?t.exit.toFixed(2):'';$('fFee').value=t.fees?t.fees.toFixed(2):'';
+  setPair('fC','fP',t.type==='C');setPair('fL','fS',F.side==='L');$('fTitle').textContent=t.exit==null?`Close or edit ${t.tk}`:`Edit ${t.tk}`;$('fSave').textContent='Save changes';$('fDel').hidden=$('fCan').hidden=false;$('fErr').textContent='';preview();
+  $('tf').scrollIntoView({behavior:'smooth'});if(t.exit==null)setTimeout(()=>$('fOut').focus(),300)}
+$('tf').addEventListener('input',preview);
+$('fC').addEventListener('click',()=>{F.type='C';setPair('fC','fP',true)});$('fP').addEventListener('click',()=>{F.type='P';setPair('fC','fP',false)});
+$('fL').addEventListener('click',()=>{F.side='L';setPair('fL','fS',true);preview()});$('fS').addEventListener('click',()=>{F.side='S';setPair('fL','fS',false);preview()});
+$('tf').addEventListener('submit',e=>{e.preventDefault();const r=readForm(),err=m=>{$('fErr').textContent=m};
+  if(!r.tk)return err('Add a ticker.');
+  if(!r.date)return err('Pick the trade date.');
+  const y=Number(r.date.slice(0,4));if(y<FIRST)return err(`The tracker starts in ${FIRST}.`);
+  if(!(r.qty>0))return err('Contracts must be 1 or more.');
+  if(r.entry==null||Number.isNaN(r.entry)||r.entry<0)return err('Add the entry price.');
+  if(Number.isNaN(r.exit)||(r.exit!=null&&r.exit<0))return err('Exit price looks off.');
+  if(Number.isNaN(r.strike))return err('Strike looks off.');
+  const t={id:F.id||('t'+Date.now().toString(36)),tk:r.tk,type:F.type,side:F.side,strike:r.strike,exp:r.exp,date:r.date,qty:r.qty,entry:r.entry,exit:r.exit,fees:Math.abs(r.fees||0)};
+  const i=S.trades.findIndex(x=>x.id===t.id);if(i>=0)S.trades[i]=t;else S.trades.push(t);
+  if(!hasYear(y)){S.yearList.push(y);S.yearList.sort((a,b)=>a-b)}
+  Y=y;M=Number(r.date.slice(5,7))-1;save();render();
+  toast(i>=0?`${t.tk} updated`:`${t.tk} added to ${short(t.date)}`,null);resetForm(r.date)});
+$('fCan').addEventListener('click',()=>resetForm());
+$('fDel').addEventListener('click',()=>{const i=S.trades.findIndex(x=>x.id===F.id);if(i<0)return;const[t]=S.trades.splice(i,1);save();render();resetForm();toast(`${t.tk} deleted`,()=>{S.trades.splice(i,0,t);save();render()})});
+$('tList').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=S.trades.find(x=>x.id===b.dataset.t);if(t)loadTrade(t)});
+
+/* ---------- day sheet ---------- */
+let sh={mode:'day',k:null,sign:1};
+function setSign(s){sh.sign=s;setPair('sP','sL',s>0)}
+function fillSheet(){
+  const isStart=sh.mode!=='day';
+  ['shTr','shAdd','seg','note','oLab'].forEach(i=>$(i).hidden=isStart);
+  $('prev').style.visibility=$('next').style.visibility=isStart?'hidden':'visible';
+  if(sh.mode==='goal'){$('shT').textContent=`${Y} goal`;$('oLab').hidden=false;$('oLab').textContent=`How much profit do you want to make in ${Y}?`;const g=Yd(Y).goal;$('amt').value=g?g.toFixed(2):'';$('clr').textContent='Remove';return}
+  $('oLab').textContent='Other P&L for this day (not from trades)';
+  if(isStart){$('shT').textContent=`Starting balance ${Y}`;const o=S.years[Y];$('amt').value=o&&o.start!=null?o.start.toFixed(2):'';$('clr').textContent=prevYear(Y)!==null?'Carry over':'Clear';return}
+  $('shT').textContent=kd(sh.k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});$('clr').textContent='Clear';
+  const tr=tradesOn(sh.k),s=r2(tr.reduce((a,t)=>a+(tPL(t)||0),0));
+  $('shTr').innerHTML=tr.length?tr.map(trRow).join('')+`<div class="tot"><span>From trades</span><span class="${cls(s)}">${sfmt(s)}</span></div>`:'';
+  const o=Yd(Number(sh.k.slice(0,4))),v=o.pl[sh.k];setSign(v<0?-1:1);$('amt').value=v!=null?Math.abs(v).toFixed(2):'';$('note').value=o.nt[sh.k]||'';
+}
+function openSheet(mode,k){sh={mode,k,sign:1};fillSheet();$('sheet').hidden=false;if(mode!=='day'||!tradesOn(k).length)setTimeout(()=>$('amt').focus(),50)}
+function closeSheet(){$('sheet').hidden=true}
+function commit(){const a=parseAmt($('amt').value);if(Number.isNaN(a)){$('amt').focus();return false}
+  if(sh.mode==='start'){Yw(Y).start=a;save();render();return true}
+  if(sh.mode==='goal'){if(a!==null&&a<=0){$('amt').focus();return false}Yw(Y).goal=a;save();render();return true}
+  const o=Yw(Number(sh.k.slice(0,4)));
+  if(a===null)delete o.pl[sh.k];else o.pl[sh.k]=a<0?a:r2(a*sh.sign);
+  const n=$('note').value.trim();if(n)o.nt[sh.k]=n;else delete o.nt[sh.k];save();render();return true}
+function shift(dir){const dt=new Date(kd(sh.k).getTime());dt.setDate(dt.getDate()+dir);if(!hasYear(dt.getFullYear()))return;if(!commit())return;sh.k=dk(dt);
+  if(dt.getFullYear()!==Y||dt.getMonth()!==M){Y=dt.getFullYear();M=dt.getMonth();render()}fillSheet()}
+$('sP').addEventListener('click',()=>setSign(1));$('sL').addEventListener('click',()=>setSign(-1));
+$('ok').addEventListener('click',()=>{if(commit())closeSheet()});
+$('cancel').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+$('prev').addEventListener('click',()=>shift(-1));$('next').addEventListener('click',()=>shift(1));
+for(const i of['amt','note'])$(i).addEventListener('keydown',e=>{if(e.key==='Enter'&&commit())closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
+$('shAdd').addEventListener('click',()=>{const k=sh.k;closeSheet();setTab('tr');resetForm(k);$('tf').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('fTk').focus(),300)});
+$('shTr').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=S.trades.find(x=>x.id===b.dataset.t);if(!t)return;closeSheet();setTab('tr');loadTrade(t)});
+$('clr').addEventListener('click',()=>{
+  if(sh.mode==='goal'){const o=Yw(Y),old=o.goal;o.goal=null;save();render();closeSheet();if(old)toast('Goal removed',()=>{o.goal=old;save();render()});return}
+  if(sh.mode==='start'){const o=Yw(Y),old=o.start;o.start=null;save();render();closeSheet();toast('Starting balance cleared',()=>{o.start=old;save();render()});return}
+  const o=Yw(Number(sh.k.slice(0,4))),k=sh.k,ov=o.pl[k],on=o.nt[k];delete o.pl[k];delete o.nt[k];save();render();closeSheet();
+  if(ov!=null||on)toast('Other P&L cleared',()=>{if(ov!=null)o.pl[k]=ov;if(on)o.nt[k]=on;save();render()})});
+
+/* ---------- toast ---------- */
+let undoFn=null,tT;
+function toast(msg,fn){$('tMsg').textContent=msg;undoFn=fn;$('tUndo').hidden=!fn;$('toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('toast').hidden=true;undoFn=null},5000)}
+$('tUndo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').hidden=true});
+
+/* ---------- other events ---------- */
+$('years').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='yEdit'){editYears=true;rYears();return}
+  if(b.id==='yDone'){editYears=false;rYears();return}
+  if(b.dataset.add){const y=Number(b.dataset.add);S.yearList.push(y);Y=y;M=0;save();render();return}
+  if(b.dataset.del){const y=Number(b.dataset.del);if(S.yearList.length<2){toast('Keep at least one year',null);return}
+    const snap={list:[...S.yearList],yr:S.years[y],tr:S.trades.filter(t=>t.date.startsWith(y+'-'))};
+    S.yearList=S.yearList.filter(x=>x!==y);delete S.years[y];S.trades=S.trades.filter(t=>!t.date.startsWith(y+'-'));
+    if(Y===y){Y=S.yearList[0];M=0}if(S.yearList.length<2)editYears=false;save();render();
+    toast(`${y} deleted`,()=>{S.yearList=snap.list;if(snap.yr)S.years[y]=snap.yr;S.trades.push(...snap.tr);save();render()});return}
+  if(b.dataset.y){Y=Number(b.dataset.y);M=Y===now.getFullYear()?now.getMonth():0;render();if(!F.id)resetForm()}});
+for(const c of['mChips','tChips'])$(c).addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=Number(b.dataset.m);rMonth();rTrades();if(tab==='log')drawChart()});
+$('chart').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(!r)return;M=Number(r.dataset.m);rMonth();rTrades();drawChart();$('month').scrollIntoView({behavior:'smooth'})});
+$('cPL').addEventListener('click',()=>{chartMode='pl';setPair('cPL','cBal',true);drawChart()});
+$('cBal').addEventListener('click',()=>{chartMode='bal';setPair('cPL','cBal',false);drawChart()});
+$('days').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openSheet('day',b.dataset.k)});
+$('goal').addEventListener('click',()=>openSheet('goal'));
+$('sLine').addEventListener('click',e=>{if(e.target.id==='edStart')openSheet('start')});
+$('tLog').addEventListener('click',()=>setTab('log'));$('tTr').addEventListener('click',()=>setTab('tr'));
+const ro=new ResizeObserver(()=>{if(tab==='log')drawChart()});ro.observe($('chart'));
+
+/* ---------- backup ---------- */
+function rBackup(){const t=S.lastBackup;$('bkLast').textContent=t?'Last backup: '+new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Last backup: never'}
+function markBackup(){S.lastBackup=Date.now();save();rBackup()}
+const bkName=()=>`bullseye-backup-${TODAY}.json`;
+$('bkSave').addEventListener('click',async()=>{const data=JSON.stringify(S),blob=new Blob([data],{type:'application/json'});
+  try{const f=new File([blob],bkName(),{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'BullsEye backup'});markBackup();$('bkMsg').textContent='Backup saved. Pick "Save to Files" to keep it somewhere safe.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=bkName();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);markBackup();$('bkMsg').textContent='Backup file downloaded.'});
+$('bkCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));markBackup();$('bkMsg').textContent='Backup copied. Paste it into Notes or a message to yourself.'}catch(e){$('bkMsg').textContent='Copy was blocked here. Use Save backup file instead.'}});
+let pending=null;
+$('bkFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||typeof d!=='object'||(!d.years&&!d.trades))throw 0;pending=d;
+    const n=Array.isArray(d.trades)?d.trades.length:0,ys=Object.keys(d.years||{}).join(', ')||'none';
+    $('bkInfo').textContent=`This backup has ${n} trade${n===1?'':'s'} (years: ${ys}). Restoring replaces everything on this phone.`;$('bkConfirm').hidden=false;$('bkMsg').textContent=''}
+  catch(err){$('bkMsg').textContent="That file isn't a backup from this app."}});
+$('bkNo').addEventListener('click',()=>{pending=null;$('bkConfirm').hidden=true});
+$('bkDo').addEventListener('click',()=>{if(!pending)return;S=norm(pending);S.lastBackup=Date.now();pending=null;$('bkConfirm').hidden=true;cache={};if(!hasYear(Y)){Y=S.yearList[0];M=0}save();render();rBackup();$('bkMsg').textContent='Backup restored.'});
+
+resetForm();render();boot();rBackup();
+}
+</script>
+</body></html>
