@@ -179,7 +179,36 @@ body.busy main{opacity:.45;pointer-events:none}
 .tO{background:var(--y);color:var(--on)}
 .empty{color:var(--mute);padding:20px 4px}
 </style>
+<style>
+.imp{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;border-radius:14px;border:2px dashed var(--y);background:var(--soft);color:var(--y);font-weight:800;font-size:16px;cursor:pointer;margin-bottom:6px}
+.impn{font-size:13px;color:var(--mute);margin:0 0 16px;text-align:center}
+#impBox{margin-bottom:18px}
+.impbar{height:10px;background:var(--bg);border-radius:99px;overflow:hidden;margin:10px 0 4px}.impbar div{height:100%;background:var(--y);width:0;transition:width .3s}
+.ir{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--soft)}
+.ir.off{opacity:.5}
+.irh{display:flex;align-items:center;gap:10px;font-weight:800}
+.irh input{width:22px;height:22px;accent-color:var(--y);flex:none}
+.irh span{flex:1}
+.irh b{font-variant-numeric:tabular-nums}
+.irg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.irg label{font-size:12px;font-weight:700;color:var(--mute)}
+.irg input{display:block;width:100%;min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px;margin-top:2px}
+.irg .wide{grid-column:span 2}
+.irw{font-size:13px;color:var(--y);font-weight:700;margin:8px 0 0}
+.ire{font-size:13px;color:var(--dn);font-weight:700;margin:8px 0 0}
+@media(max-width:400px){.irg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 <section style="border-top:0"><div class="wrap">
+  <label class="imp" id="impBtn">Import from screenshots<input type="file" id="impFile" accept="image/*" multiple hidden></label>
+  <p class="impn">Screenshot your Webull orders list, then pick one or more screenshots. Everything is read on your phone.</p>
+  <div class="card" id="impBox" hidden>
+    <h2 id="impT">Reading screenshots</h2>
+    <p class="sub" id="impSub"></p>
+    <div class="impbar" id="impBar"><div></div></div>
+    <div id="impList"></div>
+    <div class="fa" id="impAct" hidden><button type="button" id="impCan">Cancel</button><span></span><button type="button" class="pri" id="impAdd">Add trades</button></div>
+    <p id="impErr" class="ire"></p>
+  </div>
   <form class="card" id="tf" autocomplete="off">
     <h2 id="fTitle">Add a trade</h2>
     <div class="g">
@@ -492,6 +521,103 @@ $('goal').addEventListener('click',()=>openSheet('goal'));
 $('sLine').addEventListener('click',e=>{if(e.target.id==='edStart')openSheet('start')});
 $('tLog').addEventListener('click',()=>setTab('log'));$('tTr').addEventListener('click',()=>setTab('tr'));
 const ro=new ResizeObserver(()=>{if(tab==='log')drawChart()});ro.observe($('chart'));
+
+/* ---------- screenshot import ---------- */
+const OCR=window.OCR_PATHS||{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'};
+const TJS=window.OCR_LIB||'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let ocrWorker=null,ocrProg=()=>{};
+const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+const r3=n=>Math.round(n*1000)/1000;
+function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('Could not load the text reader. Check your internet connection and try again.'));document.head.appendChild(sc)})}
+async function getWorker(){if(ocrWorker)return ocrWorker;if(!window.Tesseract)await loadScript(TJS);
+  ocrWorker=await Tesseract.createWorker('eng',1,{...OCR,logger:m=>ocrProg(m)});
+  await ocrWorker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return ocrWorker}
+async function prepImage(file){
+  const url=URL.createObjectURL(file);const im=new Image();im.src=url;await im.decode();
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);URL.revokeObjectURL(url);
+  const id=x.getImageData(0,0,c.width,c.height),d=id.data,orig=new Uint8ClampedArray(d);
+  let sum=0;for(let i=0;i<d.length;i+=16)sum+=.299*d[i]+.587*d[i+1]+.114*d[i+2];const dark=sum/(d.length/16)<128;
+  for(let i=0;i<d.length;i+=4){let g=.299*d[i]+.587*d[i+1]+.114*d[i+2];if(dark)g=255-g;const v=g>150?255:0;d[i]=d[i+1]=d[i+2]=v}
+  x.putImageData(id,0,0);return{canvas:c,orig,w:c.width,h:c.height}}
+function sideByColor(img,words){let red=0,grn=0;
+  for(const w of words){const b=w.bbox;for(let y=Math.max(0,b.y0);y<Math.min(img.h,b.y1);y++)for(let x=Math.max(0,b.x0);x<Math.min(img.w,b.x1);x++){const i=(y*img.w+x)*4,R=img.orig[i],G=img.orig[i+1];if(R-G>60)red++;else if(G-R>60)grn++}}
+  if(red>5&&red>grn*1.5)return'S';if(grn>5&&grn>red*1.5)return'B';return null}
+function splitFrac(t){let m=t.match(/^(\d+)\/(\d+)$/);if(m)return[+m[1],+m[2]];if(!/^\d{2,6}$/.test(t))return null;
+  let best=null;for(let k=1;k<t.length;k++){const a=+t.slice(0,k),b=+t.slice(k);if(a<=b&&b>0){if(a===b)return[a,b];best=best||[a,b]}}return best}
+function parseL1(t){const w=t.split(' ').filter(Boolean);if(w.length<4||!/^[A-Z]{1,6}$/.test(w[0]))return null;
+  const sm=w[1].match(/^[\$S]?(\d+(?:\.\d+)?)$/);if(!sm)return null;
+  const at=w.findIndex((x,i)=>i>2&&(/^@/.test(x)||/MARKET/.test(x)));if(at<0)return null;
+  const fr=splitFrac(w[at-1]);if(!fr)return null;
+  return{tk:w[0],strike:+sm[1],filled:fr[0],total:fr[1],sideN:at-3,sideTxt:w.slice(2,at-1).join(' ')}}
+function parseRows(data,img){
+  const L=(data.lines||[]).map(l=>({t:l.text.replace(/\s+/g,' ').trim(),words:l.words||[]})),rows=[];
+  for(let i=0;i<L.length-1;i++){
+    const a=parseL1(L[i].t);if(!a)continue;
+    const b=L[i+1].t.match(/(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2})\b.*?\b(Call|Put)\b.*?(\d*\.\d+|--)\s*$/i);if(!b||!(b[2].toLowerCase() in MON))continue;
+    const sw=L[i].words.slice(2,2+a.sideN);
+    const side=sideByColor(img,sw)||(/y/i.test(a.sideTxt)?'B':'S');
+    const exp=key(2000+ +b[3],MON[b[2].toLowerCase()],+b[1]);
+    rows.push({tk:a.tk,strike:a.strike,type:b[4][0].toUpperCase()==='C'?'C':'P',exp,side,filled:a.filled,total:a.total,avg:b[5]==='--'?null:parseFloat(b[5])});i++}
+  return rows}
+function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function fixTickers(rows){const c={};rows.forEach(r=>c[r.tk]=(c[r.tk]||0)+1);
+  for(const r of rows){if(c[r.tk]>1)continue;const best=Object.keys(c).filter(t=>t!==r.tk&&c[t]>1&&lev(t,r.tk)<=1).sort((x,y)=>c[y]-c[x])[0];if(best)r.tk=best}return rows}
+const rowKey=r=>[r.tk,r.strike,r.type,r.exp,r.side,r.filled,r.total,r.avg].join('|');
+function mergeShots(all,next){let k=Math.min(all.length,next.length);for(;k>0;k--){let ok=true;for(let j=0;j<k;j++)if(rowKey(all[all.length-k+j])!==rowKey(next[j])){ok=false;break}if(ok)break}return all.concat(next.slice(k))}
+function buildTrades(rows){
+  const g=new Map();
+  for(const r of rows){if(!(r.filled>0)||r.avg==null)continue;const k=[r.tk,r.strike,r.type,r.exp].join('|');if(!g.has(k))g.set(k,{r,b:[],s:[]});g.get(k)[r.side==='B'?'b':'s'].push(r)}
+  const out=[];
+  for(const{r,b,s}of g.values()){
+    const bq=b.reduce((a,x)=>a+x.filled,0),bc=b.reduce((a,x)=>a+x.filled*x.avg,0),sq=s.reduce((a,x)=>a+x.filled,0),sp=s.reduce((a,x)=>a+x.filled*x.avg,0);
+    const date=r.exp<=TODAY?r.exp:TODAY;
+    const base={tk:r.tk,type:r.type,strike:r.strike,exp:r.exp,date,side:'L',fees:0};
+    const en=bq?r3(bc/bq):null,ex=sq?r3(sp/sq):null;
+    if(bq&&sq>=bq)out.push({...base,qty:bq,entry:en,exit:ex,warn:sq>bq?`Sold ${sq} but only ${bq} bought in these screenshots. Check contracts.`:''});
+    else if(bq&&sq){out.push({...base,qty:sq,entry:en,exit:ex,warn:''});out.push({...base,qty:bq-sq,entry:en,exit:null,warn:'Remaining contracts are still open.'})}
+    else if(bq)out.push({...base,qty:bq,entry:en,exit:null,warn:'No sell found, so this is kept as an open trade.'});
+    else out.push({...base,qty:sq,entry:null,exit:ex,warn:'The buy for this one is not in these screenshots. Enter the entry price.'})}
+  return out}
+const near=(a,b)=>a==null&&b==null||(a!=null&&b!=null&&Math.abs(a-b)<.0015);
+const isDup=t=>S.trades.some(x=>x.tk===t.tk&&x.type===t.type&&x.strike===t.strike&&(x.exp||'')===t.exp&&x.date===t.date&&x.qty===t.qty&&near(x.entry,t.entry)&&near(x.exit,t.exit));
+let IMP=[];
+function impShow(on){$('impBox').hidden=!on;if(on)$('impBox').scrollIntoView({behavior:'smooth'})}
+function impRender(){
+  $('impT').textContent=`Review ${IMP.length} trade${IMP.length===1?'':'s'}`;
+  $('impSub').textContent='Check each one before adding. For same-day options the trade date is set to the expiration date. Change anything that looks off.';
+  $('impBar').hidden=true;$('impAct').hidden=false;
+  $('impList').innerHTML=IMP.length?IMP.map((t,i)=>`<div class="ir${t.on?'':' off'}" data-i="${i}">
+    <div class="irh"><input type="checkbox" data-f="on" ${t.on?'checked':''} aria-label="Include this trade"><span>${esc(t.tk)} ${esc(t.strike)}${t.type} <span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span></span><b class="${cls(impPL(t))}" data-pl>${impPL(t)==null?'Open':sfmt(impPL(t))}</b></div>
+    <div class="irg"><div class="wide"><label>Trade date<input type="date" data-f="date" value="${esc(t.date)}"></label></div><div><label>Contracts<input data-f="qty" inputmode="numeric" value="${t.qty}"></label></div><div><label>Exp<input data-f="exp" type="date" value="${esc(t.exp)}"></label></div>
+    <div class="wide"><label>Entry price<input data-f="entry" inputmode="decimal" value="${t.entry==null?'':t.entry}" placeholder="Required"></label></div><div class="wide"><label>Exit price<input data-f="exit" inputmode="decimal" value="${t.exit==null?'':t.exit}" placeholder="Blank if open"></label></div></div>
+    ${t.dup?'<p class="irw">Already in your log, so it is unchecked.</p>':''}${t.warn?`<p class="irw">${esc(t.warn)}</p>`:''}</div>`).join('')
+    :'<p class="empty">No filled option orders found. Make sure the screenshot shows your Webull orders list with the symbol, Filled/Total and Price/Avg columns.</p>';
+  impCount()}
+function impPL(t){return t.entry==null||t.exit==null||!(t.qty>0)?null:tPL(t)}
+function impCount(){const n=IMP.filter(t=>t.on).length;$('impAdd').textContent=n?`Add ${n} trade${n===1?'':'s'}`:'Add trades';$('impAdd').disabled=!n}
+$('impList').addEventListener('input',e=>{const el=e.target,card=el.closest('[data-i]');if(!card)return;const t=IMP[+card.dataset.i],f=el.dataset.f;
+  if(f==='on'){t.on=el.checked;card.classList.toggle('off',!t.on);impCount();return}
+  if(f==='date'||f==='exp')t[f]=el.value;else if(f==='qty')t.qty=parseInt(el.value,10)||0;else{const v=parseAmt(el.value);t[f]=Number.isNaN(v)?t[f]:v}
+  const p=impPL(t),b=card.querySelector('[data-pl]');b.className=cls(p);b.textContent=p==null?'Open':sfmt(p)});
+$('impCan').addEventListener('click',()=>{IMP=[];impShow(false);$('impErr').textContent=''});
+$('impAdd').addEventListener('click',()=>{const pick=IMP.filter(t=>t.on);$('impErr').textContent='';
+  for(const t of pick){if(!t.date||Number(t.date.slice(0,4))<FIRST)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: BullsEye starts in ${FIRST}. Change the trade date.`;
+    if(!(t.qty>0))return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: contracts must be 1 or more.`;
+    if(t.entry==null)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: enter the entry price.`}
+  let n=0;for(const t of pick){const y=Number(t.date.slice(0,4));if(!hasYear(y)){S.yearList.push(y);S.yearList.sort((a,b)=>a-b)}
+    S.trades.push({id:'t'+Date.now().toString(36)+(n++),tk:t.tk,type:t.type,side:'L',strike:t.strike,exp:t.exp,date:t.date,qty:t.qty,entry:t.entry,exit:t.exit,fees:0})}
+  const last=pick[pick.length-1];Y=Number(last.date.slice(0,4));M=Number(last.date.slice(5,7))-1;
+  IMP=[];impShow(false);save();render();toast(`Added ${n} trade${n===1?'':'s'} from screenshots`,null)});
+$('impFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  IMP=[];$('impList').innerHTML='';$('impAct').hidden=true;$('impErr').textContent='';$('impBar').hidden=false;$('impT').textContent='Reading screenshots';impShow(true);
+  const bar=$('impBar').firstElementChild;let cur=0;
+  const setP=(p,msg)=>{bar.style.width=Math.round(((cur+p)/files.length)*100)+'%';$('impSub').textContent=msg};
+  ocrProg=m=>{if(m.status==='recognizing text')setP(m.progress,`Reading screenshot ${cur+1} of ${files.length}…`);else if(/load|initializ/i.test(m.status))$('impSub').textContent='Getting the text reader ready. The first time takes a moment…'};
+  try{setP(0,'Getting the text reader ready. The first time takes a moment…');const w=await getWorker();let rows=[];
+    for(cur=0;cur<files.length;cur++){setP(0,`Reading screenshot ${cur+1} of ${files.length}…`);const img=await prepImage(files[cur]);const {data}=await w.recognize(img.canvas,{},{text:true,blocks:true});
+      const flat={lines:(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]))};rows=mergeShots(rows,parseRows(flat.lines.length?flat:data,img))}
+    IMP=buildTrades(fixTickers(rows)).map(t=>({...t,dup:isDup(t)})).map(t=>({...t,on:!t.dup&&t.entry!=null}));impRender()}
+  catch(err){$('impBar').hidden=true;$('impT').textContent='Could not read the screenshots';$('impSub').textContent=String(err&&err.message||err);$('impAct').hidden=false;$('impAdd').disabled=true}});
 
 /* ---------- backup ---------- */
 function rBackup(){const t=S.lastBackup;$('bkLast').textContent=t?'Last backup: '+new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Last backup: never'}

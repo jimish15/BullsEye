@@ -1,4 +1,4 @@
-const CACHE = 'bullseye-v3';
+const CACHE = 'bullseye-v4';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './favicon.png'];
 
 self.addEventListener('install', e => {
