@@ -345,7 +345,7 @@ const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const LS='opt-tracker-v1',FIRST=2026;
 const pad=n=>String(n).padStart(2,'0');
 const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
-const now=new Date();const TODAY=key(now.getFullYear(),now.getMonth(),now.getDate());
+let now=new Date(),TODAY=key(now.getFullYear(),now.getMonth(),now.getDate());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sfmt=n=>(n>0?'+':'')+fmt(n);
@@ -362,7 +362,9 @@ let Y=Math.max(FIRST,now.getFullYear()),M=Y===now.getFullYear()?now.getMonth():0
 let ready=false,mode='local',ref=null,tab='log',chartMode='pl',editYears=false;
 
 function norm(o){o=o&&typeof o==='object'?o:{};if(!o.years||typeof o.years!=='object')o.years={};if(!Array.isArray(o.trades))o.trades=[];
-  for(const y in o.years){const v=o.years[y];v.pl=v.pl||{};v.nt=v.nt||{};if(v.start===undefined)v.start=null}
+  o.trades=o.trades.filter(t=>t&&typeof t==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')&&+t.qty>0).map((t,i)=>({...t,id:String(t.id||'r'+i),tk:String(t.tk||'?'),type:t.type==='P'?'P':'C',qty:+t.qty,entry:t.entry==null?null:+t.entry,exits:Array.isArray(t.exits)?t.exits.filter(x=>x&&+x.qty>0&&isFinite(+x.price)).map(x=>({qty:+x.qty,price:+x.price})):t.exits,fees:+t.fees||0}));
+  if(o.rules&&typeof o.rules!=='object')delete o.rules;
+  for(const y in o.years){if(!o.years[y]||typeof o.years[y]!=='object'){delete o.years[y];continue}const v=o.years[y];v.pl=v.pl||{};v.nt=v.nt||{};if(v.start===undefined)v.start=null}
   if(!Array.isArray(o.yearList)){o.yearList=[...new Set([FIRST,...(o.added||[]),...Object.keys(o.years).map(Number)])]}
   if(!o.y26){o.y26=1;o.yearList.push(2026)}
   o.yearList=[...new Set(o.yearList.map(Number))].filter(y=>y>=FIRST).sort((a,b)=>a-b);if(!o.yearList.length)o.yearList=[FIRST];
@@ -672,7 +674,7 @@ function impRender(){
     <div class="irh"><input type="checkbox" data-f="on" ${t.on?'checked':''} aria-label="Include this trade"><span>${esc(t.tk)} ${esc(t.strike)}${t.type} <span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span></span><b class="${cls(impPL(t))}" data-pl>${impPL(t)==null?'Open':sfmt(impPL(t))}</b></div>
     <div class="irg"><div class="wide"><label>Trade date<input type="date" data-f="date" value="${esc(t.date)}"></label></div><div><label>Contracts<input data-f="qty" inputmode="numeric" value="${t.qty}"></label></div><div><label>Exp<input data-f="exp" type="date" value="${esc(t.exp)}"></label></div>
     <div class="wide"><label>Entry price<input data-f="entry" inputmode="decimal" value="${t.entry==null?'':pv(t.entry)}" placeholder="Required"></label></div><div class="wide"></div>
-    <div class="exl">${t.exits.length?t.exits.map((x,j)=>`<div><label>Sold (contracts)<input data-f="exq" data-j="${j}" inputmode="numeric" value="${x.qty}"></label></div><div><label>at price<input data-f="exp" data-j="${j}" inputmode="decimal" value="${pv(x.price)}"></label></div>`).join(''):'<p class="exn">No exits yet, so this stays open.</p>'}</div></div>
+    <div class="exl">${t.exits.length?t.exits.map((x,j)=>`<div><label>Sold (contracts)<input data-f="exq" data-j="${j}" inputmode="numeric" value="${x.qty}"></label></div><div><label>at price<input data-f="xp" data-j="${j}" inputmode="decimal" value="${pv(x.price)}"></label></div>`).join(''):'<p class="exn">No exits yet, so this stays open.</p>'}</div></div>
     ${t.dup?'<p class="irw">Already in your log, so it is unchecked.</p>':''}${t.warn?`<p class="irw">${esc(t.warn)}</p>`:''}</div>`).join('')
     :'<p class="empty">No filled option orders found. Make sure the screenshot shows your Webull orders list with the symbol, Filled/Total and Price/Avg columns.</p>';
   impCount()}
@@ -682,7 +684,7 @@ $('impList').addEventListener('input',e=>{const el=e.target,card=el.closest('[da
   if(f==='on'){t.on=el.checked;card.classList.toggle('off',!t.on);impCount();return}
   if(f==='date'||f==='exp')t[f]=el.value;else if(f==='qty')t.qty=parseInt(el.value,10)||0;
   else if(f==='exq'){t.exits[+el.dataset.j].qty=parseInt(el.value,10)||0}
-  else{const v=parseAmt(el.value);if(f==='exp'){if(v!=null&&!Number.isNaN(v))t.exits[+el.dataset.j].price=v}else t[f]=Number.isNaN(v)?t[f]:v}
+  else{const v=parseAmt(el.value);if(f==='xp'){if(v!=null&&!Number.isNaN(v))t.exits[+el.dataset.j].price=v}else t[f]=Number.isNaN(v)?t[f]:v}
   const p=impPL(t),b=card.querySelector('[data-pl]');b.className=cls(p);b.textContent=p==null?'Open':sfmt(p)});
 $('impCan').addEventListener('click',()=>{IMP=[];impShow(false);$('impErr').textContent=''});
 $('impAdd').addEventListener('click',()=>{const pick=IMP.filter(t=>t.on);$('impErr').textContent='';
@@ -692,7 +694,7 @@ $('impAdd').addEventListener('click',()=>{const pick=IMP.filter(t=>t.on);$('impE
     if(t.exits.some(x=>!(x.qty>0)))return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: each exit needs 1 or more contracts.`;
     if(soldQty(t)>t.qty)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: exits add up to more contracts than you bought.`}
   let n=0;for(const t of pick){const y=Number(t.date.slice(0,4));if(!hasYear(y)){S.yearList.push(y);S.yearList.sort((a,b)=>a-b)}
-    S.trades.push({id:'t'+Date.now().toString(36)+(n++),tk:t.tk,type:t.type,side:'L',strike:t.strike,exp:t.exp,date:t.date,qty:t.qty,entry:t.entry,exits:t.exits.map(x=>({qty:x.qty,price:x.price})),exit:avgExit(t),fees:0})}
+    S.trades.push({id:'t'+Date.now().toString(36)+String(n++).padStart(3,'0'),tk:t.tk,type:t.type,side:'L',strike:t.strike,exp:t.exp,date:t.date,qty:t.qty,entry:t.entry,exits:t.exits.map(x=>({qty:x.qty,price:x.price})),exit:avgExit(t),fees:0})}
   const last=pick[pick.length-1];Y=Number(last.date.slice(0,4));M=Number(last.date.slice(5,7))-1;
   IMP=[];impShow(false);save();render();toast(`Added ${n} trade${n===1?'':'s'} from screenshots`,null)});
 $('impFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
@@ -731,7 +733,7 @@ function rCoachBan(){$('coachBan').innerHTML=banHTML(coachMsgs(TODAY).filter(x=>
 function sizeLine(t){const Rl=rules();if(!t.date||!(t.entry>0)||!(t.qty>0))return'';const b=balAt(t.date);
   if(!(b>0))return'<p class="szl">Set a starting balance to get size suggestions.</p>';
   const cost=tCost(t),pc=cost/b*100,max=b*Rl.sizePct/100,sug=Math.floor(max/(t.entry*100)+1e-9),over=pc>Rl.sizePct+1e-9;
-  return `<p class="szl${over?' dn':''}">${over?'Oversized. ':''}${fmt(cost)} is ${pc.toFixed(1)}% of your ${fmt(b)} balance. ${over?`Your max is ${Rl.sizePct}% (${fmt(max)}): about ${sug} contract${sug===1?'':'s'} at this price.`:`Within your ${Rl.sizePct}% limit; up to ${sug} contract${sug===1?'':'s'} would fit.`}</p>`}
+  return `<p class="szl${over?' dn':''}">${over?'Oversized. ':''}${fmt(cost)} is ${pc.toFixed(1)}% of your ${fmt(b)} balance. ${over?(sug>0?`Your max is ${Rl.sizePct}% (${fmt(max)}): about ${sug} contract${sug===1?'':'s'} at this price.`:`Your max is ${Rl.sizePct}% (${fmt(max)}), so even 1 contract is over your limit at this price.`):`Within your ${Rl.sizePct}% limit; up to ${sug} contract${sug===1?'':'s'} would fit.`}</p>`}
 function stopLine(k){if(!k)return'';const s=dayStatus(k),o=[];
   if(s.run>=s.R.streak)o.push(`You already had ${s.run} losses in a row on this day. Your rule says stop.`);
   if(s.lossPct>=s.R.dayLossPct)o.push(`You are already down ${s.lossPct.toFixed(1)}% on this day, past your ${s.R.dayLossPct}% limit.`);
@@ -763,7 +765,7 @@ function insights(L){const Rl=rules(),out=[],add=(good,w,title,text)=>out.push({
   if(best>Rl.streak)add(false,best*20,`${best} losses in a row in one day`,`Your longest same-day losing streak was on ${short(when)}. Your rule is to stop after ${Rl.streak}.`);
   return{str:out.filter(x=>x.good).sort((a,b)=>b.w-a.w).slice(0,4),wk:out.filter(x=>!x.good).sort((a,b)=>b.w-a.w).slice(0,4)}}
 function rCoach(){if(!$('pCo'))return;const Rl=rules();
-  [...$('coPer').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===coPer));
+  [...$('coPer').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===coPer));$('coPer').children[0].textContent=MN[M].slice(0,3)+' '+Y;$('coPer').children[1].textContent=String(Y);
   const m=coachMsgs(TODAY),s=dayStatus(TODAY);
   $('coToday').innerHTML=m.length?banHTML(m):banHTML([['ok',s.count?`On track: ${s.count} trade${s.count>1?'s':''} today`:'No trades logged today',s.count?`${sfmt(s.pl)} so far, within all your rules.`:`Your rules: stop after ${Rl.streak} losses in a row, at most ${Rl.perDay} trades, ${Rl.sizePct}% max size.`]]);
   const L=periodTrades(),wins=L.filter(t=>tPL(t)>0),losses=L.filter(t=>tPL(t)<0);
@@ -799,6 +801,9 @@ $('bkNo').addEventListener('click',()=>{pending=null;$('bkConfirm').hidden=true}
 $('bkDo').addEventListener('click',()=>{if(!pending)return;S=norm(pending);S.lastBackup=Date.now();pending=null;$('bkConfirm').hidden=true;cache={};if(!hasYear(Y)){Y=S.yearList[0];M=0}save();render();rBackup();$('bkMsg').textContent='Backup restored.'});
 
 fillRules();resetForm();render();boot();rBackup();
+function newDay(){const n=new Date(),k=key(n.getFullYear(),n.getMonth(),n.getDate());if(k===TODAY)return;const wasNow=Y===now.getFullYear()&&M===now.getMonth();now=n;TODAY=k;
+  if(hasYear(n.getFullYear())&&wasNow){Y=n.getFullYear();M=n.getMonth()}if(!F.id&&$('sheet').hidden)resetForm();render()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});addEventListener('focus',newDay);addEventListener('pageshow',newDay);setInterval(newDay,60000);
 }
 </script>
 </body></html>
