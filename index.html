@@ -160,6 +160,11 @@ body.busy main{opacity:.45;pointer-events:none}
 .g label{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 .g input{display:block;width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;margin-top:4px;color:var(--ink)}
 .g .full{grid-column:1/-1}
+.exh{font-weight:600;color:var(--mute);opacity:.8}
+.exr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 46px;gap:8px;align-items:end}
+.exr .exx{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-size:20px;color:var(--mute);margin-top:4px}
+.addex{width:100%;min-height:44px;margin-top:8px;border:1px dashed var(--mute);border-radius:10px;background:none;font-weight:700}
+.tr small.legs{color:var(--ink);opacity:.75}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin-top:4px}
 .seg2 button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:800}
 .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -198,6 +203,7 @@ body.busy main{opacity:.45;pointer-events:none}
 .irg label{font-size:12px;font-weight:700;color:var(--mute)}
 .irg input{display:block;width:100%;min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px;margin-top:2px}
 .irg .wide{grid-column:span 2}
+.exl{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.exn{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mute)}
 .irw{font-size:13px;color:var(--y);font-weight:700;margin:8px 0 0}
 .ire{font-size:13px;color:var(--dn);font-weight:700;margin:8px 0 0}
 @media(max-width:400px){.irg{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -224,7 +230,7 @@ body.busy main{opacity:.45;pointer-events:none}
       <div><label for="fDate">Trade date</label><input id="fDate" type="date"></div>
       <div><label for="fQty">Contracts</label><input id="fQty" inputmode="numeric" placeholder="1"></div>
       <div><label for="fIn">Entry price</label><input id="fIn" inputmode="decimal" placeholder="e.g. 1.20"></div>
-      <div><label for="fOut">Exit price</label><input id="fOut" inputmode="decimal" placeholder="Blank if still open"></div>
+      <div class="full"><label>Exits <span class="exh">· leave the price blank if still open</span></label><div id="fExits"></div><button type="button" class="addex" id="fAddEx">+ Add another exit</button></div>
       <div class="full"><label for="fFee">Fees (optional)</label><input id="fFee" inputmode="decimal" placeholder="0.00"></div>
     </div>
     <div class="prev" id="fPrev"></div>
@@ -314,7 +320,12 @@ const Yw=y=>S.years[y]||(S.years[y]={start:null,pl:{},nt:{}});
 const hasYear=y=>S.yearList.includes(y);
 
 /* ---------- math ---------- */
-const tPL=t=>t.exit==null?null:r2((t.exit-t.entry)*t.qty*100*(t.side==='S'?-1:1)-(t.fees||0));
+const exitsOf=t=>Array.isArray(t.exits)&&t.exits.length?t.exits:(t.exit!=null?[{qty:t.qty,price:t.exit}]:[]);
+const soldQty=t=>exitsOf(t).reduce((a,x)=>a+(+x.qty||0),0);
+const openQty=t=>Math.max(0,(t.qty||0)-soldQty(t));
+const tPL=t=>{const ex=exitsOf(t);if(!ex.length||t.entry==null)return null;const sg=t.side==='S'?-1:1;return r2(ex.reduce((a,x)=>a+(x.price-t.entry)*x.qty*100*sg,0)-(t.fees||0))};
+const avgExit=t=>{const ex=exitsOf(t),q=ex.reduce((a,x)=>a+x.qty,0);return q?Math.round(ex.reduce((a,x)=>a+x.price*x.qty,0)/q*1000)/1000:null};
+const px=v=>'$'+(Math.abs(v*100-Math.round(v*100))<1e-6?(+v).toFixed(2):(+v).toFixed(3));
 const tCost=t=>t.entry*t.qty*100;
 let cache={};
 function daily(y){if(cache[y])return cache[y];const o={};
@@ -410,11 +421,14 @@ function rMonth(){
   }
   $('days').innerHTML=out.join('');
 }
-function trRow(t){const p=tPL(t),c=tCost(t);
-  return `<button class="tr" type="button" data-t="${esc(t.id)}"><span><b>${esc(t.tk)} ${t.strike!=null?esc(t.strike):''}${t.type}<span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span>${p==null?'<span class="tag tO">Open</span>':''}</b><small>${t.side==='S'?'Sold':'Bought'} ${t.qty} × $${t.entry.toFixed(2)}${t.exit!=null?' → $'+t.exit.toFixed(2):''}${t.exp?' · exp '+short(t.exp):''}</small></span><span class="r ${cls(p)}">${p==null?fmt(c)+'<small>in the trade</small>':sfmt(p)+`<small>${c?pct(p/c):''}</small>`}</span></button>`}
+function trRow(t){const p=tPL(t),c=tCost(t),ex=exitsOf(t),oq=openQty(t),rc=t.entry*soldQty(t)*100;
+  const one=ex.length===1&&ex[0].qty===t.qty,outW=t.side==='S'?'Bought back':'Sold';
+  const tag=!ex.length?'<span class="tag tO">Open</span>':oq?`<span class="tag tO">${oq} open</span>`:'';
+  const legs=ex.length&&!one?`<small class="legs">${outW} ${ex.map(x=>`${x.qty} @ ${px(x.price)}`).join(' · ')}</small>`:'';
+  return `<button class="tr" type="button" data-t="${esc(t.id)}"><span><b>${esc(t.tk)} ${t.strike!=null?esc(t.strike):''}${t.type}<span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span>${tag}</b><small>${t.side==='S'?'Sold':'Bought'} ${t.qty} × ${px(t.entry)}${one?' → '+px(ex[0].price):''}${t.exp?' · exp '+short(t.exp):''}</small>${legs}</span><span class="r ${cls(p)}">${p==null?fmt(c)+'<small>in the trade</small>':sfmt(p)+`<small>${rc?pct(p/rc):''}</small>`}</span></button>`}
 function rTrades(){
   const pre=`${Y}-${pad(M+1)}-`,list=S.trades.filter(t=>t.date.startsWith(pre)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-  const closed=list.filter(t=>t.exit!=null),pls=closed.map(tPL),tot=r2(pls.reduce((a,b)=>a+b,0)),w=pls.filter(p=>p>0).length;
+  const closed=list.filter(t=>exitsOf(t).length),pls=closed.map(tPL),tot=r2(pls.reduce((a,b)=>a+b,0)),w=pls.filter(p=>p>0).length;
   $('tSum').innerHTML=`<div><b>${list.length}</b><span>Trades in ${MN[M].slice(0,3)}</span></div><div><b>${closed.length?Math.round(w/closed.length*100)+'%':'—'}</b><span>Win rate</span></div><div><b class="${cls(tot)}">${sfmt(tot)}</b><span>Trade P&amp;L</span></div>`;
   if(!list.length){$('tList').innerHTML=`<p class="empty">No trades in ${MN[M]} ${Y} yet.</p>`;return}
   const by={};for(const t of list)(by[t.date]||(by[t.date]=[])).push(t);
@@ -426,22 +440,33 @@ function setTab(t){tab=t;$('tLog').setAttribute('aria-selected',t==='log');$('tT
 
 /* ---------- trade form ---------- */
 let F={id:null,type:'C',side:'L'};
-const fIds=['fTk','fStr','fExp','fDate','fQty','fIn','fOut','fFee'];
+const fIds=['fTk','fStr','fExp','fDate','fQty','fIn','fFee'];
+const pv=v=>v===''||v==null?'':(Math.abs(v*100-Math.round(v*100))<1e-6?(+v).toFixed(2):String(+v));
+function exRow(q,p){return `<div class="exr"><input class="exq" inputmode="numeric" placeholder="Contracts" value="${q??''}" aria-label="Contracts sold"><input class="exp" inputmode="decimal" placeholder="Exit price" value="${pv(p)}" aria-label="Exit price"><button type="button" class="exx" aria-label="Remove this exit">×</button></div>`}
+function setExits(list){$('fExits').innerHTML=(list.length?list:[{qty:'',price:''}]).map(x=>exRow(x.qty,x.price)).join('')}
+function readExits(qty){const rows=[...$('fExits').querySelectorAll('.exr')],out=[];let bad=false,used=0;
+  for(const r of rows){const p=parseAmt(r.querySelector('.exp').value),qs=r.querySelector('.exq').value.trim();
+    if(p==null&&!qs)continue;if(p==null||Number.isNaN(p)||p<0){bad=true;continue}
+    const q=qs===''?(qty||0)-used:parseInt(qs,10);if(!(q>0)){bad=true;continue}used+=q;out.push({qty:q,price:p})}
+  return{exits:out,bad}}
 function setPair(a,b,on){$(a).setAttribute('aria-pressed',on);$(b).setAttribute('aria-pressed',!on)}
-function resetForm(date){F={id:null,type:'C',side:'L'};fIds.forEach(i=>$(i).value='');
+function resetForm(date){F={id:null,type:'C',side:'L'};fIds.forEach(i=>$(i).value='');setExits([]);
   $('fDate').value=date||(hasYear(now.getFullYear())?TODAY:(M===now.getMonth()&&Y===now.getFullYear()?TODAY:key(Y,M,1)));
   $('fQty').value='1';setPair('fC','fP',true);setPair('fL','fS',true);$('fTitle').textContent='Add a trade';$('fSave').textContent='Add trade';$('fDel').hidden=$('fCan').hidden=true;$('fErr').textContent='';preview()}
-function readForm(){const q=parseInt($('fQty').value,10);return{tk:$('fTk').value.trim().toUpperCase(),strike:parseAmt($('fStr').value),exp:$('fExp').value||'',date:$('fDate').value,qty:q,entry:parseAmt($('fIn').value),exit:parseAmt($('fOut').value),fees:parseAmt($('fFee').value)}}
+function readForm(){const q=parseInt($('fQty').value,10),ex=readExits(q);return{tk:$('fTk').value.trim().toUpperCase(),strike:parseAmt($('fStr').value),exp:$('fExp').value||'',date:$('fDate').value,qty:q,entry:parseAmt($('fIn').value),exits:ex.exits,exBad:ex.bad,fees:parseAmt($('fFee').value)}}
 function preview(){const r=readForm();
   if(r.entry==null||Number.isNaN(r.entry)||!(r.qty>0)){$('fPrev').innerHTML='<small>P&amp;L</small>Enter contracts and entry price';return}
   const t={...r,side:F.side,fees:r.fees||0},c=tCost(t);
-  if(r.exit==null||Number.isNaN(r.exit)){$('fPrev').innerHTML=`<small>Open position · cost</small>${fmt(c)}`;return}
-  const p=tPL(t);$('fPrev').innerHTML=`<small>P&amp;L for this trade</small><span class="${cls(p)}">${sfmt(p)} (${c?pct(p/c):'0.00%'})</span>`}
+  if(!r.exits.length){$('fPrev').innerHTML=`<small>Open position · cost</small>${fmt(c)}`;return}
+  const p=tPL(t),sq=soldQty(t),oq=r.qty-sq,rc=t.entry*sq*100;
+  $('fPrev').innerHTML=`<small>${oq>0?`P&amp;L on ${sq} sold · ${oq} still open`:oq<0?`Exits add up to ${sq} contracts, more than ${r.qty} bought`:'P&amp;L for this trade'}</small><span class="${cls(p)}">${sfmt(p)} (${rc?pct(p/rc):'0.00%'})</span>`}
 function loadTrade(t){F={id:t.id,type:t.type,side:t.side||'L'};
-  $('fTk').value=t.tk;$('fStr').value=t.strike??'';$('fExp').value=t.exp||'';$('fDate').value=t.date;$('fQty').value=t.qty;$('fIn').value=t.entry.toFixed(2);$('fOut').value=t.exit!=null?t.exit.toFixed(2):'';$('fFee').value=t.fees?t.fees.toFixed(2):'';
-  setPair('fC','fP',t.type==='C');setPair('fL','fS',F.side==='L');$('fTitle').textContent=t.exit==null?`Close or edit ${t.tk}`:`Edit ${t.tk}`;$('fSave').textContent='Save changes';$('fDel').hidden=$('fCan').hidden=false;$('fErr').textContent='';preview();
-  $('tf').scrollIntoView({behavior:'smooth'});if(t.exit==null)setTimeout(()=>$('fOut').focus(),300)}
+  $('fTk').value=t.tk;$('fStr').value=t.strike??'';$('fExp').value=t.exp||'';$('fDate').value=t.date;$('fQty').value=t.qty;$('fIn').value=pv(t.entry);{const ex=exitsOf(t).map(x=>({...x}));if(openQty(t)>0&&ex.length)ex.push({qty:'',price:''});setExits(ex)}$('fFee').value=t.fees?t.fees.toFixed(2):'';
+  setPair('fC','fP',t.type==='C');setPair('fL','fS',F.side==='L');$('fTitle').textContent=openQty(t)>0?`Close or edit ${t.tk}`:`Edit ${t.tk}`;$('fSave').textContent='Save changes';$('fDel').hidden=$('fCan').hidden=false;$('fErr').textContent='';preview();
+  $('tf').scrollIntoView({behavior:'smooth'});if(openQty(t)>0)setTimeout(()=>{const e=[...$('fExits').querySelectorAll('.exp')].find(i=>!i.value);e&&e.focus()},300)}
 $('tf').addEventListener('input',preview);
+$('fAddEx').addEventListener('click',()=>{const r=readForm(),left=(r.qty||0)-r.exits.reduce((a,x)=>a+x.qty,0);$('fExits').insertAdjacentHTML('beforeend',exRow(left>0?left:'',''));const ins=$('fExits').querySelectorAll('.exp');ins[ins.length-1].focus();preview()});
+$('fExits').addEventListener('click',e=>{const b=e.target.closest('.exx');if(!b)return;const rows=$('fExits').querySelectorAll('.exr');if(rows.length>1)b.closest('.exr').remove();else rows[0].querySelectorAll('input').forEach(i=>i.value='');preview()});
 $('fC').addEventListener('click',()=>{F.type='C';setPair('fC','fP',true)});$('fP').addEventListener('click',()=>{F.type='P';setPair('fC','fP',false)});
 $('fL').addEventListener('click',()=>{F.side='L';setPair('fL','fS',true);preview()});$('fS').addEventListener('click',()=>{F.side='S';setPair('fL','fS',false);preview()});
 $('tf').addEventListener('submit',e=>{e.preventDefault();const r=readForm(),err=m=>{$('fErr').textContent=m};
@@ -450,9 +475,10 @@ $('tf').addEventListener('submit',e=>{e.preventDefault();const r=readForm(),err=
   const y=Number(r.date.slice(0,4));if(y<FIRST)return err(`The tracker starts in ${FIRST}.`);
   if(!(r.qty>0))return err('Contracts must be 1 or more.');
   if(r.entry==null||Number.isNaN(r.entry)||r.entry<0)return err('Add the entry price.');
-  if(Number.isNaN(r.exit)||(r.exit!=null&&r.exit<0))return err('Exit price looks off.');
+  if(r.exBad)return err('Check your exits: each one needs contracts and a price.');
+  {const sq=r.exits.reduce((a,x)=>a+x.qty,0);if(sq>r.qty)return err(`Your exits add up to ${sq} contracts, but you entered ${r.qty}.`)}
   if(Number.isNaN(r.strike))return err('Strike looks off.');
-  const t={id:F.id||('t'+Date.now().toString(36)),tk:r.tk,type:F.type,side:F.side,strike:r.strike,exp:r.exp,date:r.date,qty:r.qty,entry:r.entry,exit:r.exit,fees:Math.abs(r.fees||0)};
+  const t={id:F.id||('t'+Date.now().toString(36)),tk:r.tk,type:F.type,side:F.side,strike:r.strike,exp:r.exp,date:r.date,qty:r.qty,entry:r.entry,exits:r.exits,exit:null,fees:Math.abs(r.fees||0)};t.exit=avgExit(t);
   const i=S.trades.findIndex(x=>x.id===t.id);if(i>=0)S.trades[i]=t;else S.trades.push(t);
   if(!hasYear(y)){S.yearList.push(y);S.yearList.sort((a,b)=>a-b)}
   Y=y;M=Number(r.date.slice(5,7))-1;save();render();
@@ -577,14 +603,12 @@ function buildTrades(rows){
     const bq=b.reduce((a,x)=>a+x.filled,0),bc=b.reduce((a,x)=>a+x.filled*x.avg,0),sq=s.reduce((a,x)=>a+x.filled,0),sp=s.reduce((a,x)=>a+x.filled*x.avg,0);
     const date=r.exp<=TODAY?r.exp:TODAY;
     const base={tk:r.tk,type:r.type,strike:r.strike,exp:r.exp,date,side:'L',fees:0};
-    const en=bq?r3(bc/bq):null,ex=sq?r3(sp/sq):null;
-    if(bq&&sq>=bq)out.push({...base,qty:bq,entry:en,exit:ex,warn:sq>bq?`Sold ${sq} but only ${bq} bought in these screenshots. Check contracts.`:''});
-    else if(bq&&sq){out.push({...base,qty:sq,entry:en,exit:ex,warn:''});out.push({...base,qty:bq-sq,entry:en,exit:null,warn:'Remaining contracts are still open.'})}
-    else if(bq)out.push({...base,qty:bq,entry:en,exit:null,warn:'No sell found, so this is kept as an open trade.'});
-    else out.push({...base,qty:sq,entry:null,exit:ex,warn:'The buy for this one is not in these screenshots. Enter the entry price.'})}
+    const en=bq?r3(bc/bq):null,exits=s.slice().reverse().map(x=>({qty:x.filled,price:r3(x.avg)}));
+    if(bq)out.push({...base,qty:bq,entry:en,exits,warn:sq>bq?`Sold ${sq} but only ${bq} bought in these screenshots. Check contracts.`:sq===0?'No sell found, so this is kept as an open trade.':sq<bq?`${bq-sq} contract${bq-sq===1?' is':'s are'} still open.`:''});
+    else out.push({...base,qty:sq,entry:null,exits,warn:'The buy for this one is not in these screenshots. Enter the entry price.'})}
   return out}
 const near=(a,b)=>a==null&&b==null||(a!=null&&b!=null&&Math.abs(a-b)<.0015);
-const isDup=t=>S.trades.some(x=>x.tk===t.tk&&x.type===t.type&&x.strike===t.strike&&(x.exp||'')===t.exp&&x.date===t.date&&x.qty===t.qty&&near(x.entry,t.entry)&&near(x.exit,t.exit));
+const isDup=t=>S.trades.some(x=>x.tk===t.tk&&x.type===t.type&&x.strike===t.strike&&(x.exp||'')===t.exp&&x.date===t.date&&x.qty===t.qty&&near(x.entry,t.entry)&&Math.abs((tPL(x)||0)-(impPL(t)||0))<0.5);
 let IMP=[];
 function impShow(on){$('impBox').hidden=!on;if(on)$('impBox').scrollIntoView({behavior:'smooth'})}
 function impRender(){
@@ -594,23 +618,28 @@ function impRender(){
   $('impList').innerHTML=IMP.length?IMP.map((t,i)=>`<div class="ir${t.on?'':' off'}" data-i="${i}">
     <div class="irh"><input type="checkbox" data-f="on" ${t.on?'checked':''} aria-label="Include this trade"><span>${esc(t.tk)} ${esc(t.strike)}${t.type} <span class="tag ${t.type==='C'?'tC':'tP'}">${t.type==='C'?'Call':'Put'}</span></span><b class="${cls(impPL(t))}" data-pl>${impPL(t)==null?'Open':sfmt(impPL(t))}</b></div>
     <div class="irg"><div class="wide"><label>Trade date<input type="date" data-f="date" value="${esc(t.date)}"></label></div><div><label>Contracts<input data-f="qty" inputmode="numeric" value="${t.qty}"></label></div><div><label>Exp<input data-f="exp" type="date" value="${esc(t.exp)}"></label></div>
-    <div class="wide"><label>Entry price<input data-f="entry" inputmode="decimal" value="${t.entry==null?'':t.entry}" placeholder="Required"></label></div><div class="wide"><label>Exit price<input data-f="exit" inputmode="decimal" value="${t.exit==null?'':t.exit}" placeholder="Blank if open"></label></div></div>
+    <div class="wide"><label>Entry price<input data-f="entry" inputmode="decimal" value="${t.entry==null?'':pv(t.entry)}" placeholder="Required"></label></div><div class="wide"></div>
+    <div class="exl">${t.exits.length?t.exits.map((x,j)=>`<div><label>Sold (contracts)<input data-f="exq" data-j="${j}" inputmode="numeric" value="${x.qty}"></label></div><div><label>at price<input data-f="exp" data-j="${j}" inputmode="decimal" value="${pv(x.price)}"></label></div>`).join(''):'<p class="exn">No exits yet, so this stays open.</p>'}</div></div>
     ${t.dup?'<p class="irw">Already in your log, so it is unchecked.</p>':''}${t.warn?`<p class="irw">${esc(t.warn)}</p>`:''}</div>`).join('')
     :'<p class="empty">No filled option orders found. Make sure the screenshot shows your Webull orders list with the symbol, Filled/Total and Price/Avg columns.</p>';
   impCount()}
-function impPL(t){return t.entry==null||t.exit==null||!(t.qty>0)?null:tPL(t)}
+function impPL(t){return t.entry==null||!exitsOf(t).length||!(t.qty>0)?null:tPL(t)}
 function impCount(){const n=IMP.filter(t=>t.on).length;$('impAdd').textContent=n?`Add ${n} trade${n===1?'':'s'}`:'Add trades';$('impAdd').disabled=!n}
 $('impList').addEventListener('input',e=>{const el=e.target,card=el.closest('[data-i]');if(!card)return;const t=IMP[+card.dataset.i],f=el.dataset.f;
   if(f==='on'){t.on=el.checked;card.classList.toggle('off',!t.on);impCount();return}
-  if(f==='date'||f==='exp')t[f]=el.value;else if(f==='qty')t.qty=parseInt(el.value,10)||0;else{const v=parseAmt(el.value);t[f]=Number.isNaN(v)?t[f]:v}
+  if(f==='date'||f==='exp')t[f]=el.value;else if(f==='qty')t.qty=parseInt(el.value,10)||0;
+  else if(f==='exq'){t.exits[+el.dataset.j].qty=parseInt(el.value,10)||0}
+  else{const v=parseAmt(el.value);if(f==='exp'){if(v!=null&&!Number.isNaN(v))t.exits[+el.dataset.j].price=v}else t[f]=Number.isNaN(v)?t[f]:v}
   const p=impPL(t),b=card.querySelector('[data-pl]');b.className=cls(p);b.textContent=p==null?'Open':sfmt(p)});
 $('impCan').addEventListener('click',()=>{IMP=[];impShow(false);$('impErr').textContent=''});
 $('impAdd').addEventListener('click',()=>{const pick=IMP.filter(t=>t.on);$('impErr').textContent='';
   for(const t of pick){if(!t.date||Number(t.date.slice(0,4))<FIRST)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: BullsEye starts in ${FIRST}. Change the trade date.`;
     if(!(t.qty>0))return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: contracts must be 1 or more.`;
-    if(t.entry==null)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: enter the entry price.`}
+    if(t.entry==null)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: enter the entry price.`;
+    if(t.exits.some(x=>!(x.qty>0)))return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: each exit needs 1 or more contracts.`;
+    if(soldQty(t)>t.qty)return $('impErr').textContent=`${t.tk} ${t.strike}${t.type}: exits add up to more contracts than you bought.`}
   let n=0;for(const t of pick){const y=Number(t.date.slice(0,4));if(!hasYear(y)){S.yearList.push(y);S.yearList.sort((a,b)=>a-b)}
-    S.trades.push({id:'t'+Date.now().toString(36)+(n++),tk:t.tk,type:t.type,side:'L',strike:t.strike,exp:t.exp,date:t.date,qty:t.qty,entry:t.entry,exit:t.exit,fees:0})}
+    S.trades.push({id:'t'+Date.now().toString(36)+(n++),tk:t.tk,type:t.type,side:'L',strike:t.strike,exp:t.exp,date:t.date,qty:t.qty,entry:t.entry,exits:t.exits.map(x=>({qty:x.qty,price:x.price})),exit:avgExit(t),fees:0})}
   const last=pick[pick.length-1];Y=Number(last.date.slice(0,4));M=Number(last.date.slice(5,7))-1;
   IMP=[];impShow(false);save();render();toast(`Added ${n} trade${n===1?'':'s'} from screenshots`,null)});
 $('impFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
