@@ -21,7 +21,7 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
 .wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
 header.wrap{padding-top:calc(env(safe-area-inset-top) + 14px)}
-body{padding-bottom:env(safe-area-inset-bottom)}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .up{color:var(--up)}.dn{color:var(--dn)}
 .scroll{overflow-x:auto}
 h2{font-size:24px;line-height:1.1;margin:0 0 4px;font-weight:800}
@@ -45,14 +45,16 @@ body.busy main{opacity:.45;pointer-events:none}
 .chips button[aria-pressed=true]{background:var(--y);color:var(--on);border-color:var(--y)}
 .chips .ed{background:none;border-style:dashed}
 .chips .del{background:var(--dn);color:#2a0606;border-color:var(--dn)}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--soft);padding:4px;border-radius:14px;margin-bottom:14px}
-.tabs button{min-height:46px;border:0;border-radius:11px;background:none;font-weight:800;font-size:16px}
-.tabs button[aria-selected=true]{background:var(--tile);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:rgba(14,22,33,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;background:none;color:var(--mute);font-weight:700;font-size:12px;letter-spacing:.01em}
+.tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected=true]{color:var(--y)}
+.tabs button[aria-selected=true] svg{stroke-width:2.3}
 </style>
 <header class="wrap">
   <div class="top"><h1>BullsEye</h1><div id="st">Loading your data…</div></div>
   <div class="chips scroll" id="years" aria-label="Year"></div>
-  <div class="tabs" role="tablist"><button role="tab" id="tLog" aria-selected="true">Daily log</button><button role="tab" id="tTr" aria-selected="false">Trades</button><button role="tab" id="tCo" aria-selected="false">Coach</button></div>
+  <nav class="tabs" role="tablist" aria-label="Sections"><button role="tab" id="tLog" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.2h2M11 17.2h2"/></svg>Daily log</button><button role="tab" id="tTr" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v3M7 15.5v4M17 4.5v5M17 17.5v2"/><rect x="4.5" y="6.5" width="5" height="9" rx="1.5"/><rect x="14.5" y="9.5" width="5" height="8" rx="1.5"/></svg>Trades</button><button role="tab" id="tCo" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>Coach</button></nav>
 </header>
 
 <main>
@@ -97,6 +99,11 @@ body.busy main{opacity:.45;pointer-events:none}
 #chart .ln{fill:none;stroke:var(--ink);stroke-width:2.5}
 #chart .ax{stroke:var(--line)}
 #chart rect.hit{fill:transparent;cursor:pointer}
+#dchart{width:100%;height:200px;display:block}
+#dchart text{font:600 12px Manrope,system-ui,sans-serif;fill:var(--mute)}
+#dchart .bu{fill:var(--up)}#dchart .bd{fill:var(--dn)}#dchart .ax{stroke:var(--line)}#dchart .sel{stroke:var(--ink);stroke-width:2}
+#dchart .ln{fill:none;stroke:var(--ink);stroke-width:2.5}#dchart rect.hit{fill:transparent;cursor:pointer}
+#dRead{font-size:15px;font-weight:700;margin:4px 0 14px;font-variant-numeric:tabular-nums}
 #cRead{font-size:15px;font-weight:700;margin:6px 0 0;font-variant-numeric:tabular-nums}
 </style>
 <section><div class="wrap">
@@ -133,6 +140,8 @@ body.busy main{opacity:.45;pointer-events:none}
   <p class="sub">Trades you enter add up here by day. Tap a day to see its trades or add other P&amp;L.</p>
   <div class="months scroll" id="mChips" aria-label="Month"></div>
   <div class="mh" id="mHead"></div>
+  <svg id="dchart" role="img" aria-label="Daily P&amp;L chart for this month"></svg>
+  <p id="dRead"></p>
   <div class="colh"><span>Day</span><span>P/L</span><span>Balance</span></div>
   <div id="days"></div>
 </div></section>
@@ -322,7 +331,7 @@ body.busy main{opacity:.45;pointer-events:none}
 .act{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}
 .act button{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:700}
 .act .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:10;font-weight:600;max-width:calc(100% - 32px)}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:10;font-weight:600;max-width:calc(100% - 32px)}
 #toast button{background:var(--y);color:var(--on);border:0;border-radius:8px;min-height:40px;padding:0 14px;font-weight:800}
 </style>
 <div id="sheet" hidden><div class="pan" role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -441,7 +450,7 @@ function rGoal(){const g=Yd(Y).goal,el=$('goal');
   <div class="gbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.round(r*100))}" aria-label="Progress to ${Y} goal"><div class="gfill" style="width:${w}%;background:${p<0?'var(--dn)':'var(--up)'}"></div></div>
   <div class="gs"><span>${p>=g?'Goal reached!':`${fmt(left)} to go`}</span><span>${p<g&&wd?`about ${fmt(r2(left/wd))} per weekday left`:sfmt(p)+' so far'}</span></div>`}
 function drawChart(){
-  const svg=$('chart'),W=svg.clientWidth||320,H=230,pl=34,pb=24,pt=10;
+  const svg=$('chart'),W=svg.clientWidth||320,H=230,pl=44,pb=24,pt=10;
   const vals=MN.map((_,m)=>chartMode==='pl'?monthPL(Y,m):r2(monthStart(Y,m)+monthPL(Y,m)));
   let lo=Math.min(0,...vals),hi=Math.max(0,...vals);
   if(chartMode==='bal'){const s=startOf(Y);lo=Math.min(s,...vals);hi=Math.max(s,...vals);const pd=(hi-lo)*.15||Math.max(50,Math.abs(hi)*.05);lo-=pd;hi+=pd}
@@ -457,6 +466,34 @@ function drawChart(){
   MN.forEach((n,m)=>g+=`<text x="${pl+m*cw+cw/2}" y="${H-6}" text-anchor="middle" style="${m===M?'fill:var(--ink);font-weight:800':''}">${n[0]}</text><rect class="hit" data-m="${m}" x="${pl+m*cw}" y="0" width="${cw}" height="${H}"/>`);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color='var(--ink)';svg.innerHTML=g;
   const v=vals[M];$('cRead').innerHTML=chartMode==='pl'?`${MN[M]}: <span class="${cls(v)}">${sfmt(v)}</span>`:`${MN[M]} ending balance: ${fmt(v)}`;
+  drawDaily();
+}
+let dSel=null;
+function drawDaily(){
+  const svg=$('dchart'),W=svg.clientWidth||320,H=200,pl=44,pb=24,pt=10,n=new Date(Y,M+1,0).getDate(),dl=daily(Y),sb=monthStart(Y,M);
+  const ks=Array.from({length:n},(_,i)=>key(Y,M,i+1)),pls=ks.map(k=>dl[k]),has=pls.some(v=>v!=null);
+  let run=sb;const bals=pls.map(v=>{if(v!=null)run=r2(run+v);return run});
+  const vals=chartMode==='pl'?pls.map(v=>v||0):bals;
+  let lo=Math.min(0,...vals),hi=Math.max(0,...vals);
+  if(chartMode==='bal'){lo=Math.min(sb,...vals);hi=Math.max(sb,...vals);const pd=(hi-lo)*.15||Math.max(50,Math.abs(hi)*.05);lo-=pd;hi+=pd}
+  if(hi-lo<1)hi=lo+100;
+  const cw=(W-pl)/n,y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  const ab=v=>{const a=Math.abs(v);return(v<0?'-':'')+'$'+(a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+'k':a.toFixed(0))};
+  if(dSel&&!ks.includes(dSel))dSel=null;
+  let g='';for(const v of[hi,(hi+lo)/2,lo])g+=`<line class="ax" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end">${ab(v)}</text>`;
+  if(chartMode==='pl'){const z=y(0);g+=`<line x1="${pl}" x2="${W}" y1="${z}" y2="${z}" stroke="currentColor" opacity=".5"/>`;
+    pls.forEach((v,i)=>{if(!v)return;const x=pl+i*cw+cw*.15,w=Math.max(2,cw*.7),h=Math.max(Math.abs(y(v)-z),2);
+      g+=`<rect class="${v>0?'bu':'bd'}${ks[i]===dSel?' sel':''}" x="${x}" y="${v<0?z:y(v)}" width="${w}" height="${h}" rx="2"/>`})}
+  else{const lastLog=pls.reduce((a,v,i)=>v!=null?i:a,-1),ti=ks.indexOf(TODAY),end=ks[0]>TODAY?lastLog:ti>=0?Math.max(ti,lastLog):n-1;let pts=[`${pl},${y(sb)}`];bals.forEach((v,i)=>{if(i<=end)pts.push(`${pl+(i+1)*cw},${y(v)}`)});g+=`<polyline class="ln" points="${pts.join(' ')}"/>`;
+    if(dSel){const i=ks.indexOf(dSel);g+=`<circle cx="${pl+(i+1)*cw}" cy="${y(bals[i])}" r="5" fill="#34e0a1" stroke="currentColor" stroke-width="2"/>`}}
+  const lab=new Set([1,5,10,15,20,25,n]);if(n-25<3)lab.delete(25);
+  ks.forEach((k,i)=>{const d=i+1;if(lab.has(d))g+=`<text x="${pl+i*cw+cw/2}" y="${H-6}" text-anchor="middle" style="${k===dSel||k===TODAY?'fill:var(--ink);font-weight:800':''}">${d}</text>`;
+    g+=`<rect class="hit" data-k="${k}" x="${pl+i*cw}" y="0" width="${cw}" height="${H}"/>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color='var(--ink)';svg.innerHTML=g;
+  const days=pls.filter(v=>v!=null),up=days.filter(v=>v>0).length,dn=days.filter(v=>v<0).length;
+  if(dSel){const i=ks.indexOf(dSel),v=pls[i],wd=WD[new Date(Y,M,i+1).getDay()];
+    $('dRead').innerHTML=`${MN[M].slice(0,3)} ${i+1} - ${wd}: `+(v==null?'no entry':chartMode==='pl'?`<span class="${cls(v)}">${sfmt(v)}</span>`:`balance ${fmt(bals[i])}`)}
+  else $('dRead').innerHTML=has?`${days.length} trading day${days.length===1?'':'s'} · <span class="up">${up} green</span> · <span class="dn">${dn} red</span>`+(days.length?` · best <span class="up">${sfmt(Math.max(...days))}</span>`:''):'No days logged this month yet.';
 }
 function rMonth(){
   $('mChips').innerHTML=$('tChips').innerHTML=MN.map((n,i)=>`<button data-m="${i}" aria-pressed="${i===M}">${n.slice(0,3)}</button>`).join('');
@@ -599,13 +636,14 @@ $('years').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     toast(`${y} deleted`,()=>{S.yearList=snap.list;if(snap.yr)S.years[y]=snap.yr;S.trades.push(...snap.tr);save();render()});return}
   if(b.dataset.y){Y=Number(b.dataset.y);M=Y===now.getFullYear()?now.getMonth():0;render();if(!F.id)resetForm()}});
 for(const c of['mChips','tChips'])$(c).addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=Number(b.dataset.m);rMonth();rTrades();if(tab==='log')drawChart()});
+$('dchart').addEventListener('click',e=>{const r=e.target.closest('[data-k]');if(!r)return;dSel=dSel===r.dataset.k?null:r.dataset.k;drawDaily()});
 $('chart').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(!r)return;M=Number(r.dataset.m);rMonth();rTrades();drawChart();$('month').scrollIntoView({behavior:'smooth'})});
 $('cPL').addEventListener('click',()=>{chartMode='pl';setPair('cPL','cBal',true);drawChart()});
 $('cBal').addEventListener('click',()=>{chartMode='bal';setPair('cPL','cBal',false);drawChart()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openSheet('day',b.dataset.k)});
 $('goal').addEventListener('click',()=>openSheet('goal'));
 $('sLine').addEventListener('click',e=>{if(e.target.id==='edStart')openSheet('start')});
-$('tLog').addEventListener('click',()=>setTab('log'));$('tTr').addEventListener('click',()=>setTab('tr'));$('tCo').addEventListener('click',()=>setTab('co'));
+for(const[id,t]of[['tLog','log'],['tTr','tr'],['tCo','co']])$(id).addEventListener('click',()=>{const same=tab===t;setTab(t);scrollTo({top:0,behavior:same?'smooth':'auto'})});
 const ro=new ResizeObserver(()=>{if(tab==='log')drawChart()});ro.observe($('chart'));
 
 /* ---------- screenshot import ---------- */
