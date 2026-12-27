@@ -694,9 +694,16 @@ async function prepImage(file){
 function sideByColor(img,words){let red=0,grn=0;
   for(const w of words){const b=w.bbox;for(let y=Math.max(0,b.y0);y<Math.min(img.h,b.y1);y++)for(let x=Math.max(0,b.x0);x<Math.min(img.w,b.x1);x++){const i=(y*img.w+x)*4,R=img.orig[i],G=img.orig[i+1];if(R-G>60)red++;else if(G-R>60)grn++}}
   if(red>5&&red>grn*1.5)return'S';if(grn>5&&grn>red*1.5)return'B';return null}
-function splitFrac(t){let m=t.match(/^(\d+)\/(\d+)$/);if(m)return[+m[1],+m[2]];if(!/^\d{2,6}$/.test(t))return null;
+function splitFrac(t){t=t.replace(/[Il|!iL\]\[]/g,'1').replace(/[Oo]/g,'0').replace(/[\\]/g,'/');
+  let m=t.match(/^(\d+)\/(\d+)$/);if(m)return[+m[1],+m[2]];
+  // a slash read as 7 (1/1 -> 171, 17M) or dropped entirely (1/1 -> 11)
+  m=t.match(/^(\d{1,3})7(\d{1,3})$/);if(m&&+m[1]===+m[2])return[+m[1],+m[2]];
+  m=t.match(/^(\d{1,2})7\D+$/);if(m&&+m[1]>0)return[+m[1],+m[1]];
+  if(t==='7')return[1,1];
+  if(!/^\d{2,6}$/.test(t))return null;
   let best=null;for(let k=1;k<t.length;k++){const a=+t.slice(0,k),b=+t.slice(k);if(a<=b&&b>0){if(a===b)return[a,b];best=best||[a,b]}}return best}
-function parseL1(t){const w=t.split(' ').filter(Boolean);if(w.length<4||!/^[A-Z]{1,6}$/.test(w[0]))return null;
+function parseL1(t){const w=t.replace(/^([A-Z]{1,6})\$/,'$1 $').replace(/(\d),(\d{3})/g,'$1$2').split(' ').filter(Boolean);if(w.length<4||!/^[A-Z]{1,6}$/.test(w[0]))return null;
+  if(/VV$/.test(w[0]))w[0]=w[0].replace(/VV$/,'W');
   const sm=w[1].match(/^[\$S]?(\d+(?:\.\d+)?)$/);if(!sm)return null;
   const at=w.findIndex((x,i)=>i>2&&(/^@/.test(x)||/MARKET/.test(x)));if(at<0)return null;
   const fr=splitFrac(w[at-1]);if(!fr)return null;
