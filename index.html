@@ -99,6 +99,7 @@ body.busy main{opacity:.45;pointer-events:none}
 #chart .ln{fill:none;stroke:var(--ink);stroke-width:2.5}
 #chart .ax{stroke:var(--line)}
 #chart rect.hit{fill:transparent;cursor:pointer}
+#chart,#dchart{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #dchart{width:100%;height:200px;display:block}
 #dchart text{font:600 12px Manrope,system-ui,sans-serif;fill:var(--mute)}
 #dchart .bu{fill:var(--up)}#dchart .bd{fill:var(--dn)}#dchart .ax{stroke:var(--line)}#dchart .sel{stroke:var(--ink);stroke-width:2}
@@ -108,7 +109,7 @@ body.busy main{opacity:.45;pointer-events:none}
 </style>
 <section><div class="wrap">
   <h2>Month by month</h2>
-  <p class="sub">Tap a month to open it in the log below.</p>
+  <p class="sub">Swipe across the chart to see each month. Tap a month to open it in the log below.</p>
   <div class="ctog"><button id="cPL" aria-pressed="true">P&amp;L</button><button id="cBal" aria-pressed="false">Balance</button></div>
   <svg id="chart" role="img" aria-label="Monthly chart"></svg>
   <p id="cRead"></p>
@@ -458,24 +459,36 @@ function rGoal(){const g=Yd(Y).goal,el=$('goal');
   el.innerHTML=`<div class="gt"><span>${Y} goal · reach ${fmt(g)}</span><span class="${cls(p)}">${(r*100).toFixed(1)}%</span></div>
   <div class="gbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(100,Math.round(r*100)))}" aria-label="Progress to a ${fmt(g)} balance in ${Y}"><div class="gfill" style="width:${w}%;background:${p<0?'var(--dn)':'var(--up)'}"></div></div>
   <div class="gs"><span>${done?'Goal reached!':`${fmt(left)} to go`}</span><span>${!done&&wd?`about ${fmt(r2(left/wd))} per weekday left`:sfmt(p)+' so far'}</span></div>`}
+// Rounds a chart edge away from zero to a clean amount, like 241 -> 250 or -446 -> -450.
+const niceUp=v=>{if(!v)return 0;const a=Math.abs(v),st=10**Math.floor(Math.log10(a))/2;return Math.sign(v)*Math.ceil(a/st-1e-9)*st};
+let scrubM=null,scrubD=false;
+// While a finger slides across a chart: a vertical line at the spot and a box with its label and amount.
+function scrubTip(x,W,H,pt,pb,title,val,col){const fw=13*.62,bw=Math.max(title.length,val.length)*fw+22,bh=44,bx=x+10+bw>W?x-10-bw:x+10;
+  return `<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".75"/>`+
+  `<g class="tip"><rect x="${bx}" y="${pt}" width="${bw}" height="${bh}" rx="8" fill="var(--hero)" stroke="var(--line)"/>`+
+  `<text x="${bx+11}" y="${pt+18}" style="fill:var(--mute);font:700 12px Manrope,system-ui,sans-serif">${title}</text>`+
+  `<text x="${bx+11}" y="${pt+36}" style="fill:${col};font:800 14px Manrope,system-ui,sans-serif">${val}</text></g>`}
 function drawChart(){
+  const SM=scrubM??M;
   const svg=$('chart'),W=svg.clientWidth||320,H=230,pl=44,pb=24,pt=10;
   const vals=MN.map((_,m)=>chartMode==='pl'?monthPL(Y,m):r2(monthStart(Y,m)+monthPL(Y,m)));
   let lo=Math.min(0,...vals),hi=Math.max(0,...vals);
   if(chartMode==='bal'){const s=startOf(Y);lo=Math.min(s,...vals);hi=Math.max(s,...vals);const pd=(hi-lo)*.15||Math.max(50,Math.abs(hi)*.05);lo-=pd;hi+=pd}
+  if(chartMode==='pl'){const sp=hi-lo;if(hi>0)hi=niceUp(hi+sp*.18);if(lo<0)lo=niceUp(lo-sp*.18)}
   if(hi-lo<1)hi=lo+100;
   const cw=(W-pl)/12,y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   const ab=n=>{const a=Math.abs(n);return(n<0?'-':'')+'$'+(a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+'k':a.toFixed(0))};
-  let g='';for(const v of[hi,(hi+lo)/2,lo])g+=`<line class="ax" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end">${ab(v)}</text>`;
+  let g='';for(const v of chartMode==='pl'?[...new Set([hi,0,lo])]:[hi,(hi+lo)/2,lo])g+=`<line class="ax" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end">${ab(v)}</text>`;
   if(chartMode==='pl'){const z=y(0);g+=`<line x1="${pl}" x2="${W}" y1="${z}" y2="${z}" stroke="currentColor" opacity=".5"/>`;
     vals.forEach((v,m)=>{const x=pl+m*cw+cw*.18,w=cw*.64,yy=y(Math.max(v,0)),h=Math.max(Math.abs(y(v)-z),v?2:1);
-      g+=`<rect class="${v>0?'bu':v<0?'bd':'bz'}${m===M?' sel':''}" x="${x}" y="${v<0?z:yy}" width="${w}" height="${h}" rx="3"/>`})}
+      g+=`<rect class="${v>0?'bu':v<0?'bd':'bz'}${m===SM?' sel':''}" x="${x}" y="${v<0?z:yy}" width="${w}" height="${h}" rx="3"/>`})}
   else{const pts=vals.map((v,m)=>`${pl+m*cw+cw/2},${y(v)}`);g+=`<polyline class="ln" points="${pts.join(' ')}"/>`;
-    vals.forEach((v,m)=>g+=`<circle cx="${pl+m*cw+cw/2}" cy="${y(v)}" r="${m===M?6:3.5}" fill="${m===M?'#34e0a1':'currentColor'}" stroke="currentColor" stroke-width="2"/>`)}
-  MN.forEach((n,m)=>g+=`<text x="${pl+m*cw+cw/2}" y="${H-6}" text-anchor="middle" style="${m===M?'fill:var(--ink);font-weight:800':''}">${n[0]}</text><rect class="hit" data-m="${m}" x="${pl+m*cw}" y="0" width="${cw}" height="${H}"/>`);
+    vals.forEach((v,m)=>g+=`<circle cx="${pl+m*cw+cw/2}" cy="${y(v)}" r="${m===SM?6:3.5}" fill="${m===SM?'#34e0a1':'currentColor'}" stroke="currentColor" stroke-width="2"/>`)}
+  MN.forEach((n,m)=>g+=`<text x="${pl+m*cw+cw/2}" y="${H-6}" text-anchor="middle" style="${m===SM?'fill:var(--ink);font-weight:800':''}">${n[0]}</text><rect class="hit" data-m="${m}" x="${pl+m*cw}" y="0" width="${cw}" height="${H}"/>`);
+  if(scrubM!=null){const v=vals[SM];g+=scrubTip(pl+SM*cw+cw/2,W,H,pt,pb,MN[SM],chartMode==='pl'?sfmt(v):fmt(v),chartMode==='pl'?(v>0?'var(--up)':v<0?'var(--dn)':'var(--ink)'):'var(--ink)')}
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color='var(--ink)';svg.innerHTML=g;
-  const v=vals[M];$('cRead').innerHTML=chartMode==='pl'?`${MN[M]}: <span class="${cls(v)}">${sfmt(v)}</span>`:`${MN[M]} ending balance: ${fmt(v)}`;
-  drawDaily();
+  const v=vals[SM];$('cRead').innerHTML=chartMode==='pl'?`${MN[SM]}: <span class="${cls(v)}">${sfmt(v)}</span>`:`${MN[SM]} ending balance: ${fmt(v)}`;
+  if(scrubM==null)drawDaily();
 }
 let dSel=null;
 function drawDaily(){
@@ -485,11 +498,12 @@ function drawDaily(){
   const vals=chartMode==='pl'?pls.map(v=>v||0):bals;
   let lo=Math.min(0,...vals),hi=Math.max(0,...vals);
   if(chartMode==='bal'){lo=Math.min(sb,...vals);hi=Math.max(sb,...vals);const pd=(hi-lo)*.15||Math.max(50,Math.abs(hi)*.05);lo-=pd;hi+=pd}
+  if(chartMode==='pl'){const sp=hi-lo;if(hi>0)hi=niceUp(hi+sp*.18);if(lo<0)lo=niceUp(lo-sp*.18)}
   if(hi-lo<1)hi=lo+100;
   const cw=(W-pl)/n,y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   const ab=v=>{const a=Math.abs(v);return(v<0?'-':'')+'$'+(a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(a>=1e4?0:1)+'k':a.toFixed(0))};
   if(dSel&&!ks.includes(dSel))dSel=null;
-  let g='';for(const v of[hi,(hi+lo)/2,lo])g+=`<line class="ax" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end">${ab(v)}</text>`;
+  let g='';for(const v of chartMode==='pl'?[...new Set([hi,0,lo])]:[hi,(hi+lo)/2,lo])g+=`<line class="ax" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-4}" y="${y(v)+4}" text-anchor="end">${ab(v)}</text>`;
   if(chartMode==='pl'){const z=y(0);g+=`<line x1="${pl}" x2="${W}" y1="${z}" y2="${z}" stroke="currentColor" opacity=".5"/>`;
     pls.forEach((v,i)=>{if(!v)return;const x=pl+i*cw+cw*.15,w=Math.max(2,cw*.7),h=Math.max(Math.abs(y(v)-z),2);
       g+=`<rect class="${v>0?'bu':'bd'}${ks[i]===dSel?' sel':''}" x="${x}" y="${v<0?z:y(v)}" width="${w}" height="${h}" rx="2"/>`})}
@@ -498,6 +512,8 @@ function drawDaily(){
   const lab=new Set([1,5,10,15,20,25,n]);if(n-25<3)lab.delete(25);
   ks.forEach((k,i)=>{const d=i+1;if(lab.has(d))g+=`<text x="${pl+i*cw+cw/2}" y="${H-6}" text-anchor="middle" style="${k===dSel||k===TODAY?'fill:var(--ink);font-weight:800':''}">${d}</text>`;
     g+=`<rect class="hit" data-k="${k}" x="${pl+i*cw}" y="0" width="${cw}" height="${H}"/>`});
+  if(scrubD&&dSel){const i=ks.indexOf(dSel),v=pls[i],t=`${MN[M].slice(0,3)} ${i+1} · ${WD[new Date(Y,M,i+1).getDay()]}`;
+    g+=scrubTip(chartMode==='pl'?pl+i*cw+cw/2:pl+(i+1)*cw,W,H,pt,pb,t,v==null?'No entry':chartMode==='pl'?sfmt(v):fmt(bals[i]),v==null?'var(--mute)':chartMode==='pl'?(v>0?'var(--up)':v<0?'var(--dn)':'var(--ink)'):'var(--ink)')}
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color='var(--ink)';svg.innerHTML=g;
   const days=pls.filter(v=>v!=null),up=days.filter(v=>v>0).length,dn=days.filter(v=>v<0).length;
   if(dSel){const i=ks.indexOf(dSel),v=pls[i],wd=WD[new Date(Y,M,i+1).getDay()];
@@ -664,8 +680,20 @@ $('years').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     toast(`${y} deleted`,()=>{S.yearList=snap.list;if(snap.yr)S.years[y]=snap.yr;S.trades.push(...snap.tr);save();render()});return}
   if(b.dataset.y){Y=Number(b.dataset.y);M=Y===now.getFullYear()?now.getMonth():0;render();if(!F.id)resetForm()}});
 for(const c of['mChips','tChips'])$(c).addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;M=Number(b.dataset.m);rMonth();rTrades();if(tab==='log')drawChart()});
-$('dchart').addEventListener('click',e=>{const r=e.target.closest('[data-k]');if(!r)return;dSel=dSel===r.dataset.k?null:r.dataset.k;drawDaily()});
-$('chart').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(!r)return;M=Number(r.dataset.m);rMonth();rTrades();drawChart();$('month').scrollIntoView({behavior:'smooth'})});
+$('dchart').addEventListener('click',e=>{if(scrubbed())return;const r=e.target.closest('[data-k]');if(!r)return;dSel=dSel===r.dataset.k?null:r.dataset.k;drawDaily()});
+$('chart').addEventListener('click',e=>{if(scrubbed())return;const r=e.target.closest('[data-m]');if(!r)return;M=Number(r.dataset.m);rMonth();rTrades();drawChart();$('month').scrollIntoView({behavior:'smooth'})});
+// Swipe across a chart to read each month or day. A sideways slide scrubs; an up-and-down slide still scrolls the page.
+let justScrubbed=false;const scrubbed=()=>justScrubbed;
+function scrubber(svg,count,onMove,onEnd){let st=null,on=false,last=-1;
+  const at=e=>{const r=svg.getBoundingClientRect(),pl=44*r.width/(svg.viewBox.baseVal.width||r.width),cw=(r.width-pl)/count();return Math.max(0,Math.min(count()-1,Math.floor((e.clientX-r.left-pl)/cw)))};
+  svg.addEventListener('pointerdown',e=>{justScrubbed=false;st={x:e.clientX,y:e.clientY,id:e.pointerId};on=false;last=-1});
+  svg.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
+    if(!on){if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy))return;on=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}}
+    e.preventDefault();const i=at(e);if(i!==last){last=i;onMove(i)}});
+  const stop=e=>{if(st&&on){justScrubbed=true;onEnd(last)}st=null;on=false};
+  svg.addEventListener('pointerup',stop);svg.addEventListener('pointercancel',stop)}
+scrubber($('chart'),()=>12,i=>{scrubM=i;drawChart()},i=>{scrubM=null;if(i>=0){M=i;rMonth();rTrades()}drawChart()});
+scrubber($('dchart'),()=>new Date(Y,M+1,0).getDate(),i=>{scrubD=true;dSel=key(Y,M,i+1);drawDaily()},()=>{scrubD=false;drawDaily()});
 $('cPL').addEventListener('click',()=>{chartMode='pl';setPair('cPL','cBal',true);drawChart()});
 $('cBal').addEventListener('click',()=>{chartMode='bal';setPair('cPL','cBal',false);drawChart()});
 $('days').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openSheet('day',b.dataset.k)});
